@@ -1,0 +1,23 @@
+# Local Android SDK cache & build outputs
+.sdk-cache/
+build/
+.gradle/
+app/build/
+local.properties
+
+# Keystores & signing metadata
+*.p12
+*.jks
+*.keystore
+*.idsig
+
+# Python & OS artifacts
+__pycache__/
+*.py[cod]
+.DS_Store
+Thumbs.db
+.idea/
+*.iml
+
+# Keep release APK tracked in root for direct download
+!Movin.apk

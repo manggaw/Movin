@@ -1,0 +1,180 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+
+    <!-- Emblem disc inside 66dp adaptive safe zone -->
+    <path
+        android:fillColor="#454955"
+        android:strokeColor="#72B01D"
+        android:strokeWidth="2.2"
+        android:pathData="M54,27 A28,28 0 1,1 53.99,27 Z" />
+
+    <!-- Subtle inner dark disc -->
+    <path
+        android:fillColor="#191A20"
+        android:pathData="M54,30.5 A24.5,24.5 0 1,1 53.99,30.5 Z" />
+
+    <!-- Dumbbell horizontal bar overhead -->
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#0D0A0B"
+        android:strokeWidth="5.2"
+        android:strokeLineCap="round"
+        android:pathData="M28.5,33.5 L79.5,33.5" />
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#F3EFF5"
+        android:strokeWidth="2.8"
+        android:strokeLineCap="round"
+        android:pathData="M28.5,33.5 L79.5,33.5" />
+
+    <!-- Dumbbell weight plates -->
+    <path
+        android:fillColor="#3F7D20"
+        android:strokeColor="#0D0A0B"
+        android:strokeWidth="1.3"
+        android:strokeLineJoin="round"
+        android:pathData="M28.5,28 L32.2,28 L32.2,39 L28.5,39 Z" />
+    <path
+        android:fillColor="#72B01D"
+        android:strokeColor="#0D0A0B"
+        android:strokeWidth="1.4"
+        android:strokeLineJoin="round"
+        android:pathData="M32.8,25.2 L37.5,25.2 L37.5,41.8 L32.8,41.8 Z" />
+    <path
+        android:fillColor="#72B01D"
+        android:strokeColor="#0D0A0B"
+        android:strokeWidth="1.4"
+        android:strokeLineJoin="round"
+        android:pathData="M70.5,25.2 L75.2,25.2 L75.2,41.8 L70.5,41.8 Z" />
+    <path
+        android:fillColor="#3F7D20"
+        android:strokeColor="#0D0A0B"
+        android:strokeWidth="1.3"
+        android:strokeLineJoin="round"
+        android:pathData="M75.8,28 L79.5,28 L79.5,39 L75.8,39 Z" />
+
+    <!-- Raised cat arms -->
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#0D0A0B"
+        android:strokeWidth="7.2"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:pathData="M44,65 Q38.5,51 41.2,33.5" />
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#F3EFF5"
+        android:strokeWidth="4.4"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:pathData="M44,65 Q38.5,51 41.2,33.5" />
+
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#0D0A0B"
+        android:strokeWidth="7.2"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:pathData="M64,65 Q69.5,51 66.8,33.5" />
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#F3EFF5"
+        android:strokeWidth="4.4"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:pathData="M64,65 Q69.5,51 66.8,33.5" />
+
+    <!-- Paws gripping the bar -->
+    <path
+        android:fillColor="#F3EFF5"
+        android:strokeColor="#0D0A0B"
+        android:strokeWidth="1.4"
+        android:pathData="M41.2,30.6 A2.9,2.9 0 1,1 41.19,30.6 Z" />
+    <path
+        android:fillColor="#F3EFF5"
+        android:strokeColor="#0D0A0B"
+        android:strokeWidth="1.4"
+        android:pathData="M66.8,30.6 A2.9,2.9 0 1,1 66.79,30.6 Z" />
+
+    <!-- Cat athletic torso in forest-green gym singlet -->
+    <path
+        android:fillColor="#3F7D20"
+        android:strokeColor="#0D0A0B"
+        android:strokeWidth="1.8"
+        android:strokeLineJoin="round"
+        android:pathData="M42.5,77 Q43,63.5 54,63.5 Q65,63.5 65.5,77 Z" />
+
+    <!-- Pointy cat ears -->
+    <path
+        android:fillColor="#F3EFF5"
+        android:strokeColor="#0D0A0B"
+        android:strokeWidth="1.8"
+        android:strokeLineJoin="round"
+        android:pathData="M42.2,51 L40.5,39.2 L50.5,45.8 Z" />
+    <path
+        android:fillColor="#72B01D"
+        android:pathData="M43.5,49.2 L42.4,42.2 L48.5,46.2 Z" />
+
+    <path
+        android:fillColor="#F3EFF5"
+        android:strokeColor="#0D0A0B"
+        android:strokeWidth="1.8"
+        android:strokeLineJoin="round"
+        android:pathData="M65.8,51 L67.5,39.2 L57.5,45.8 Z" />
+    <path
+        android:fillColor="#72B01D"
+        android:pathData="M64.5,49.2 L65.6,42.2 L59.5,46.2 Z" />
+
+    <!-- Chubby cat head -->
+    <path
+        android:fillColor="#F3EFF5"
+        android:strokeColor="#0D0A0B"
+        android:strokeWidth="1.8"
+        android:pathData="M41.5,56 A12.5,10.5 0 1,1 66.5,56 A12.5,10.5 0 1,1 41.5,56 Z" />
+
+    <!-- Sporty green sweatband -->
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#72B01D"
+        android:strokeWidth="3.0"
+        android:strokeLineCap="round"
+        android:pathData="M43.2,50.8 Q54,48.6 64.8,50.8" />
+
+    <!-- Determined eyes & brows -->
+    <path
+        android:fillColor="#0D0A0B"
+        android:pathData="M49.2,53.8 A1.8,1.8 0 1,1 49.19,53.8 Z" />
+    <path
+        android:fillColor="#0D0A0B"
+        android:pathData="M58.8,53.8 A1.8,1.8 0 1,1 58.79,53.8 Z" />
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#0D0A0B"
+        android:strokeWidth="1.4"
+        android:strokeLineCap="round"
+        android:pathData="M46.5,52.8 L51.2,54.0 M61.5,52.8 L56.8,54.0" />
+
+    <!-- Cute nose & :3 cat mouth -->
+    <path
+        android:fillColor="#3F7D20"
+        android:pathData="M52.5,57.2 L55.5,57.2 L54,58.9 Z" />
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#0D0A0B"
+        android:strokeWidth="1.4"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:pathData="M50.3,59.8 Q52.2,61.8 54,59.4 Q55.8,61.8 57.7,59.8" />
+
+    <!-- Whiskers -->
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#0D0A0B"
+        android:strokeWidth="1.1"
+        android:strokeLineCap="round"
+        android:pathData="M39.5,55.8 L44.2,56.5 M39.8,58.6 L44.4,58.3 M68.5,55.8 L63.8,56.5 M68.2,58.6 L63.6,58.3" />
+</vector>
