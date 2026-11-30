@@ -19,17 +19,17 @@ public final class Theme {
     public static final int ACCENT_BRIGHT = 0xFF72B01D;
     public static final int ACCENT_PRIMARY = 0xFF3F7D20;
 
-    // Tonal surfaces blended strictly from #0D0A0B, #454955, and #3F7D20
-    public static final int BG_TOPBAR = 0xFF141317;
-    public static final int BG_SURFACE = 0xFF191A20;
-    public static final int BG_ELEVATED = 0xFF252730;
-    public static final int BG_CARD_DONE = 0xFF121216;
-    public static final int BG_ACCENT_SOFT = 0x2B72B01D;
-    public static final int BG_SUBTLE_SOFT = 0x383F7D20;
+    // Tonal translucent glass surfaces so the animated gradient background breathes underneath
+    public static final int BG_TOPBAR = 0xCC121115;
+    public static final int BG_SURFACE = 0xCC17181E;
+    public static final int BG_ELEVATED = 0xD824262F;
+    public static final int BG_CARD_DONE = 0xB8111216;
+    public static final int BG_ACCENT_SOFT = 0x2E72B01D;
+    public static final int BG_SUBTLE_SOFT = 0x3D3F7D20;
 
-    public static final int HERO_START = 0xFF16181E;
-    public static final int HERO_MID = 0xFF1E2D1A;
-    public static final int HERO_END = 0xFF2B4D1B;
+    public static final int HERO_START = 0xD815171D;
+    public static final int HERO_MID = 0xD81D2C19;
+    public static final int HERO_END = 0xDF2A4C1B;
 
     public static final int BORDER_DARK = 0xFF454955;
     public static final int BORDER_DONE = 0xFF2A2C34;
@@ -91,7 +91,7 @@ public final class Theme {
     public static GradientDrawable streakBackground(Context ctx) {
         GradientDrawable gd = new GradientDrawable(
                 GradientDrawable.Orientation.LEFT_RIGHT,
-                new int[]{0xFF16181E, 0xFF1F311A, 0xFF2B4E1B}
+                new int[]{0xD816181E, 0xDC1F311A, 0xE22B4E1B}
         );
         gd.setShape(GradientDrawable.RECTANGLE);
         gd.setCornerRadius(dpf(ctx, 20));

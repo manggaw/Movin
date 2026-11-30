@@ -75,6 +75,7 @@ movin/
 │       │   │   ├── ExerciseItem.java
 │       │   │   └── WorkoutLog.java
 │       │   ├── ui/
+│       │   │   ├── AnimatedGradientBgView.java
 │       │   │   ├── AvatarView.java
 │       │   │   ├── BurningCatStreakView.java
 │       │   │   ├── DragReorderListView.java
@@ -90,6 +91,7 @@ movin/
 ├── scripts/
 │   ├── build_apk.py
 │   ├── generate_android_icons.py
+│   ├── generate_sfx.py
 │   ├── TestSuite.java
 │   └── verify_apk.py
 ├── Movin.apk

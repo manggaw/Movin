@@ -88,6 +88,9 @@ def main():
         assert "resources.arsc" in names, "resources.arsc missing"
         arsc_info = zf.getinfo("resources.arsc")
         assert arsc_info.compress_type == zipfile.ZIP_STORED, "resources.arsc must be uncompressed!"
+        for wav_entry in ("res/raw/sfx_fire.wav", "res/raw/sfx_cat_roar.wav"):
+            assert wav_entry in names, f"{wav_entry} missing from APK"
+            assert zf.getinfo(wav_entry).compress_type == zipfile.ZIP_STORED, f"{wav_entry} must be uncompressed!"
         dex_bytes = zf.read("classes.dex")
         assert dex_bytes.startswith(b"dex\n"), "Invalid DEX header"
         for n in names:

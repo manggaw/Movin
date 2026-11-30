@@ -5,21 +5,25 @@ import android.graphics.Canvas;
 import android.graphics.Paint;
 import android.graphics.Path;
 import android.graphics.RectF;
+import android.media.AudioAttributes;
+import android.media.SoundPool;
 import android.os.SystemClock;
 import android.view.HapticFeedbackConstants;
 import android.view.View;
+import id.movin.app.R;
 
 /**
  * Standing cartoon cat lifting a heavy barbell at maximum effort in front of a fire backdrop.
- * Static by default; when clicked, animates releasing its right arm to flex its bicep while its
- * left arm keeps holding the barbell overhead unchanged, winking its left eye, and making the
- * flames move and expand slightly.
+ * Static by default; when clicked, plays fire + fierce cat battle-cry sound effects and animates
+ * releasing its right arm into an anatomically elongated fusiform bicep flex (while its left arm
+ * keeps holding the barbell overhead unchanged), winking its left eye, and making the flames
+ * move and expand.
  */
 public final class BurningCatStreakView extends View {
     private static final int FIRE_OUTER = 0xFFFF5722;
     private static final int FIRE_MID = 0xFFFF9800;
     private static final int FIRE_CORE = 0xFFFFEE58;
-    private static final int FIRE_GLOW = 0x36FF7043;
+    private static final int FIRE_GLOW = 0x38FF7043;
     private static final int SWEAT_BLUE = 0xFF7DD3FC;
 
     private static final long ANIM_DURATION_MS = 2300L;
@@ -27,11 +31,22 @@ public final class BurningCatStreakView extends View {
     private final Paint fillPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint strokePaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Path path = new Path();
+    private final Path armPath = new Path();
     private final RectF oval = new RectF();
 
     private int streakDays = 0;
     private boolean isAnimating = false;
     private long animStartMs = 0L;
+
+    // Native low-latency SoundPool for fire & cat battle-cry SFX
+    private SoundPool soundPool;
+    private int sfxFireId = 0;
+    private int sfxCatId = 0;
+    private boolean fireReady = false;
+    private boolean catReady = false;
+    private boolean pendingPlay = false;
+    private int activeFireStream = 0;
+    private int activeCatStream = 0;
 
     public BurningCatStreakView(Context ctx) {
         super(ctx);
@@ -40,8 +55,79 @@ public final class BurningCatStreakView extends View {
         strokePaint.setStrokeCap(Paint.Cap.ROUND);
         strokePaint.setStrokeJoin(Paint.Join.ROUND);
         setClickable(true);
-        setContentDescription("Kucing mengangkat barbell. Ketuk untuk animasi flexing otot.");
+        setContentDescription("Kucing mengangkat barbell. Ketuk untuk animasi flexing otot dan efek suara.");
         setOnClickListener(v -> triggerFlexAnimation());
+    }
+
+    @Override
+    protected void onAttachedToWindow() {
+        super.onAttachedToWindow();
+        ensureSoundPool();
+    }
+
+    @Override
+    protected void onDetachedFromWindow() {
+        releaseSoundPool();
+        super.onDetachedFromWindow();
+    }
+
+    private void ensureSoundPool() {
+        if (soundPool != null) return;
+        try {
+            AudioAttributes attrs = new AudioAttributes.Builder()
+                    .setUsage(AudioAttributes.USAGE_MEDIA)
+                    .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+                    .build();
+            soundPool = new SoundPool.Builder()
+                    .setMaxStreams(4)
+                    .setAudioAttributes(attrs)
+                    .build();
+            fireReady = false;
+            catReady = false;
+            soundPool.setOnLoadCompleteListener((sp, sampleId, status) -> {
+                if (status != 0) return;
+                if (sampleId == sfxFireId) fireReady = true;
+                if (sampleId == sfxCatId) catReady = true;
+                if (pendingPlay && fireReady && catReady) {
+                    pendingPlay = false;
+                    playFlexSoundsNow();
+                }
+            });
+            Context ctx = getContext();
+            sfxFireId = soundPool.load(ctx, R.raw.sfx_fire, 1);
+            sfxCatId = soundPool.load(ctx, R.raw.sfx_cat_roar, 1);
+        } catch (Exception ignored) {
+            soundPool = null;
+        }
+    }
+
+    private void releaseSoundPool() {
+        if (soundPool != null) {
+            try {
+                soundPool.release();
+            } catch (Exception ignored) {
+                // Ignore audio teardown errors
+            }
+            soundPool = null;
+            sfxFireId = 0;
+            sfxCatId = 0;
+            fireReady = false;
+            catReady = false;
+            pendingPlay = false;
+        }
+    }
+
+    private void playFlexSoundsNow() {
+        if (soundPool == null) return;
+        if (activeFireStream != 0) soundPool.stop(activeFireStream);
+        if (activeCatStream != 0) soundPool.stop(activeCatStream);
+        float jitter = 0.97f + (float) ((SystemClock.uptimeMillis() % 7) * 0.01f);
+        if (fireReady && sfxFireId != 0) {
+            activeFireStream = soundPool.play(sfxFireId, 0.88f, 0.88f, 1, 0, jitter);
+        }
+        if (catReady && sfxCatId != 0) {
+            activeCatStream = soundPool.play(sfxCatId, 1.0f, 1.0f, 2, 0, jitter);
+        }
     }
 
     public void setStreakDays(int days) {
@@ -53,13 +139,19 @@ public final class BurningCatStreakView extends View {
         animStartMs = SystemClock.uptimeMillis();
         isAnimating = true;
         performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP);
+        ensureSoundPool();
+        if (fireReady && catReady) {
+            playFlexSoundsNow();
+        } else {
+            pendingPlay = true;
+        }
         invalidate();
     }
 
     @Override
     protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
-        int w = Theme.dp(getContext(), 108);
-        int h = Theme.dp(getContext(), 108);
+        int w = Theme.dp(getContext(), 110);
+        int h = Theme.dp(getContext(), 110);
         setMeasuredDimension(resolveSize(w, widthMeasureSpec), resolveSize(h, heightMeasureSpec));
     }
 
@@ -99,23 +191,23 @@ public final class BurningCatStreakView extends View {
                 flex = 0f;
             } else {
                 animSec = elapsed / 1000.0;
-                if (elapsed < 300L) {
-                    flex = easeOutCubic(elapsed / 300f);
-                } else if (elapsed < 1950L) {
+                if (elapsed < 320L) {
+                    flex = easeOutCubic(elapsed / 320f);
+                } else if (elapsed < 1920L) {
                     flex = 1.0f;
                 } else {
-                    flex = 1.0f - easeInOutCubic((elapsed - 1950L) / 350f);
+                    flex = 1.0f - easeInOutCubic((elapsed - 1920L) / 380f);
                 }
             }
         }
 
-        // Fire scale: static 1.0 when idle; grows ~16-19% and dances when clicked
+        // Fire scale: static 1.0 when idle; grows ~16-19% and flickers dynamically when clicked
         float fireWave = isAnimating ? (float) Math.sin(animSec * 11.0) * 0.03f * flex : 0f;
         float fireScale = 1.0f + 0.16f * flex + fireWave;
 
         // 1. Fire glow & layered flames BEHIND the standing cat
         fillPaint.setColor(FIRE_GLOW);
-        c.drawCircle(ox + 52f * u, oy + 63f * u, 35f * u * fireScale, fillPaint);
+        c.drawCircle(ox + 51f * u, oy + 63f * u, 35f * u * fireScale, fillPaint);
 
         drawFireBackdrop(c, ox, oy, u, animSec, isAnimating ? flex : 0f, 1.00f * fireScale, FIRE_OUTER, 0.0);
         drawFireBackdrop(c, ox, oy, u, animSec, isAnimating ? flex : 0f, 0.77f * fireScale, FIRE_MID, 1.4);
@@ -125,7 +217,7 @@ public final class BurningCatStreakView extends View {
         if (isAnimating && flex > 0.15f) {
             for (int i = 0; i < 5; i++) {
                 double cyc = (animSec * (1.4 + i * 0.18) + i * 0.23) % 1.0;
-                float ex = ox + (28f + i * 12f + (float) Math.sin(animSec * 6.0 + i) * 3.5f) * u;
+                float ex = ox + (26f + i * 12f + (float) Math.sin(animSec * 6.0 + i) * 3.5f) * u;
                 float ey = oy + (84f - (float) cyc * 58f) * u;
                 float er = (float) ((1.0 - cyc) * 2.5f) * flex * u;
                 if (er > 0.3f) {
@@ -135,12 +227,12 @@ public final class BurningCatStreakView extends View {
             }
         }
 
-        float outlineW = Math.max(1.6f, 2.0f * u);
+        float outlineW = Math.max(1.5f, 1.95f * u);
 
-        // 2. Heavy Overhead Barbell (stays overhead at y=19u, bent slightly at ends from max weight!)
+        // 2. Heavy Overhead Barbell (bent slightly at ends from max weight)
         path.reset();
-        path.moveTo(ox + 8f * u, oy + 22f * u);
-        path.quadTo(ox + 52f * u, oy + 16.5f * u, ox + 96f * u, oy + 22f * u);
+        path.moveTo(ox + 7.5f * u, oy + 22f * u);
+        path.quadTo(ox + 51f * u, oy + 16.5f * u, ox + 94.5f * u, oy + 22f * u);
         strokePaint.setColor(Theme.BG_VOID);
         strokePaint.setStrokeWidth(Math.max(3.2f, 4.8f * u));
         c.drawPath(path, strokePaint);
@@ -148,26 +240,25 @@ public final class BurningCatStreakView extends View {
         strokePaint.setStrokeWidth(Math.max(1.8f, 2.5f * u));
         c.drawPath(path, strokePaint);
 
-        // Heavy double barbell plates (left & right)
-        drawPlate(c, ox + 8.5f * u, oy + 14.5f * u, ox + 13.0f * u, oy + 28.5f * u, Theme.ACCENT_PRIMARY, outlineW * 0.8f, u);
-        drawPlate(c, ox + 13.5f * u, oy + 11.0f * u, ox + 19.2f * u, oy + 31.0f * u, Theme.ACCENT_BRIGHT, outlineW * 0.85f, u);
-        drawPlate(c, ox + 84.8f * u, oy + 11.0f * u, ox + 90.5f * u, oy + 31.0f * u, Theme.ACCENT_BRIGHT, outlineW * 0.85f, u);
-        drawPlate(c, ox + 91.0f * u, oy + 14.5f * u, ox + 95.5f * u, oy + 28.5f * u, Theme.ACCENT_PRIMARY, outlineW * 0.8f, u);
+        // Heavy double barbell plates
+        drawPlate(c, ox + 8.0f * u, oy + 14.5f * u, ox + 12.5f * u, oy + 28.5f * u, Theme.ACCENT_PRIMARY, outlineW * 0.8f, u);
+        drawPlate(c, ox + 13.0f * u, oy + 11.0f * u, ox + 18.7f * u, oy + 31.0f * u, Theme.ACCENT_BRIGHT, outlineW * 0.85f, u);
+        drawPlate(c, ox + 83.3f * u, oy + 11.0f * u, ox + 89.0f * u, oy + 31.0f * u, Theme.ACCENT_BRIGHT, outlineW * 0.85f, u);
+        drawPlate(c, ox + 89.5f * u, oy + 14.5f * u, ox + 94.0f * u, oy + 28.5f * u, Theme.ACCENT_PRIMARY, outlineW * 0.8f, u);
 
-        // Max-effort strain lines near barbell when lifting with both hands (idle)
         if (flex < 0.25f) {
             strokePaint.setColor(Theme.ACCENT_BRIGHT);
             strokePaint.setStrokeWidth(Math.max(1.2f, 1.5f * u));
-            c.drawLine(ox + 5f * u, oy + 10f * u, ox + 9f * u, oy + 12.5f * u, strokePaint);
-            c.drawLine(ox + 4f * u, oy + 21f * u, ox + 7.2f * u, oy + 21f * u, strokePaint);
-            c.drawLine(ox + 99f * u, oy + 10f * u, ox + 95f * u, oy + 12.5f * u, strokePaint);
-            c.drawLine(ox + 100f * u, oy + 21f * u, ox + 96.8f * u, oy + 21f * u, strokePaint);
+            c.drawLine(ox + 4.5f * u, oy + 10f * u, ox + 8.5f * u, oy + 12.5f * u, strokePaint);
+            c.drawLine(ox + 3.5f * u, oy + 21f * u, ox + 6.7f * u, oy + 21f * u, strokePaint);
+            c.drawLine(ox + 97.5f * u, oy + 10f * u, ox + 93.5f * u, oy + 12.5f * u, strokePaint);
+            c.drawLine(ox + 98.5f * u, oy + 21f * u, ox + 95.3f * u, oy + 21f * u, strokePaint);
         }
 
-        // 3. Standing Cat Tail & Wide Planted Legs ("seekor kucing berdiri")
+        // 3. Standing Cat Tail & Wide Planted Legs
         path.reset();
-        path.moveTo(ox + 43f * u, oy + 84f * u);
-        path.quadTo(ox + 26f * u, oy + 86f * u, ox + 28f * u, oy + 73f * u);
+        path.moveTo(ox + 42f * u, oy + 84f * u);
+        path.quadTo(ox + 25f * u, oy + 86f * u, ox + 27f * u, oy + 73f * u);
         strokePaint.setColor(Theme.BG_VOID);
         strokePaint.setStrokeWidth(Math.max(3.2f, 5.4f * u));
         c.drawPath(path, strokePaint);
@@ -175,198 +266,342 @@ public final class BurningCatStreakView extends View {
         strokePaint.setStrokeWidth(Math.max(1.8f, 3.0f * u));
         c.drawPath(path, strokePaint);
 
-        // Left & right standing legs
-        drawLimbSegment(c, ox + 45.5f * u, oy + 82f * u, ox + 41.5f * u, oy + 97f * u, 7.6f * u, 4.6f * u);
-        drawLimbSegment(c, ox + 58.5f * u, oy + 82f * u, ox + 62.5f * u, oy + 97f * u, 7.6f * u, 4.6f * u);
+        drawLimbSegment(c, ox + 44.5f * u, oy + 82f * u, ox + 40.5f * u, oy + 97f * u, 7.6f * u, 4.6f * u);
+        drawLimbSegment(c, ox + 57.5f * u, oy + 82f * u, ox + 61.5f * u, oy + 97f * u, 7.6f * u, 4.6f * u);
 
-        // Planted feet paws
-        drawFootPaw(c, ox + 36f * u, oy + 94.5f * u, ox + 46.5f * u, oy + 100.5f * u, outlineW * 0.85f);
-        drawFootPaw(c, ox + 57.5f * u, oy + 94.5f * u, ox + 68f * u, oy + 100.5f * u, outlineW * 0.85f);
+        drawFootPaw(c, ox + 35f * u, oy + 94.5f * u, ox + 45.5f * u, oy + 100.5f * u, outlineW * 0.85f);
+        drawFootPaw(c, ox + 56.5f * u, oy + 94.5f * u, ox + 67f * u, oy + 100.5f * u, outlineW * 0.85f);
 
         // 4. LEFT ARM (Screen-left): UNCHANGED ("tidak berubah") — stays locked overhead gripping barbell!
-        float lShoulderX = ox + 42f * u;
-        float lShoulderY = oy + 65f * u;
-        float lElbowX = ox + 36.5f * u;
-        float lElbowY = oy + 42f * u;
-        float lHandX = ox + 38.5f * u;
-        float lHandY = oy + 19.2f * u;
-        drawArmChain(c, lShoulderX, lShoulderY, lElbowX, lElbowY, lHandX, lHandY, 7.8f * u, 4.6f * u);
-        drawGripPaw(c, lHandX, lHandY, 3.3f * u, outlineW * 0.85f);
+        float lSx = ox + 41.2f * u;
+        float lSy = oy + 65.0f * u;
+        float lEx = ox + 35.8f * u;
+        float lEy = oy + 42.2f * u;
+        float lHx = ox + 37.8f * u;
+        float lHy = oy + 19.2f * u;
+        drawAnatomicalArm(c, lSx, lSy, lEx, lEy, lHx, lHy, 0.22f, 0f, -1f, u, outlineW * 0.9f);
+        drawPawFist(c, lHx, lHy, -90f, false, u, outlineW * 0.85f);
 
-        // 5. RIGHT ARM (Screen-right): Overhead in idle; releases & flexes bicep muscle when clicked!
-        float rShoulderX = ox + 62f * u;
-        float rShoulderY = oy + 65f * u;
-        float bicepPump = isAnimating ? flex * (float) Math.abs(Math.sin(animSec * 9.0)) : 0f;
+        // 5. RIGHT ARM (Screen-right): 2-bone kinematics + elongated fusiform biceps brachii contraction!
+        float rSx = ox + 60.8f * u;
+        float rSy = oy + 65.0f * u;
+        float upperLen = 23.2f * u;
+        float foreLen = 23.0f * u;
 
-        float rElbowX = lerp(ox + 67.5f * u, ox + 83.5f * u, flex);
-        float rElbowY = lerp(oy + 42f * u, oy + 65.5f * u, flex);
-        float rHandX = lerp(ox + 65.5f * u, ox + (79.5f - bicepPump * 2.2f) * u, flex);
-        float rHandY = lerp(oy + 19.2f * u, oy + (45.5f - bicepPump * 2.5f) * u, flex);
-
-        drawArmChain(c, rShoulderX, rShoulderY, rElbowX, rElbowY, rHandX, rHandY, 7.8f * u, 4.6f * u);
-
-        // Prominent flexing bicep bulge on upper right arm when flexing!
-        if (flex > 0.25f) {
-            float bulgeScale = (flex - 0.25f) / 0.75f;
-            float bx = (rShoulderX + rElbowX) * 0.5f - 0.5f * u;
-            float by = (rShoulderY + rElbowY) * 0.5f - (3.6f + bicepPump * 1.8f) * u;
-            float br = (4.6f + bicepPump * 1.5f) * bulgeScale * u;
-            fillPaint.setColor(Theme.LIGHT);
-            c.drawCircle(bx, by, br, fillPaint);
-            strokePaint.setColor(Theme.BG_VOID);
-            strokePaint.setStrokeWidth(outlineW * 0.85f);
-            c.drawCircle(bx, by, br, strokePaint);
-
-            // Comic flex power arcs above the bulging bicep
-            if (flex > 0.55f) {
-                strokePaint.setColor(Theme.ACCENT_BRIGHT);
-                strokePaint.setStrokeWidth(Math.max(1.2f, 1.5f * u));
-                oval.set(bx - br * 1.1f, by - br * 1.55f, bx + br * 1.1f, by + br * 0.65f);
-                c.drawArc(oval, 205f, 130f, false, strokePaint);
-            }
+        // Deliberate muscular contraction rhythm during the flex hold (forearm curls in -> elongated bicep peaks)
+        float squeezeWave = 0f;
+        if (isAnimating && flex > 0.2f) {
+            squeezeWave = 0.5f + 0.5f * (float) Math.sin(animSec * 8.6 - 0.8);
         }
-        drawGripPaw(c, rHandX, rHandY, 3.3f * u, outlineW * 0.85f);
+        float contraction = flex * (0.52f + 0.48f * squeezeWave);
+
+        // Shoulder angle: -76 deg (overhead lift) -> +3 deg to -4 deg (classic horizontal front bicep pose)
+        float shoulderDeg = lerp(-76f, 3.5f - 6.5f * squeezeWave, flex);
+        // Forearm angle: -95 deg (overhead grip) -> -112 deg to -134 deg (curling inward toward head!)
+        float foreDeg = lerp(-95f, -112f - 22f * squeezeWave, flex);
+
+        double sRad = Math.toRadians(shoulderDeg);
+        double fRad = Math.toRadians(foreDeg);
+        float rEx = rSx + (float) Math.cos(sRad) * upperLen;
+        float rEy = rSy + (float) Math.sin(sRad) * upperLen;
+        float rHx = rEx + (float) Math.cos(fRad) * foreLen;
+        float rHy = rEy + (float) Math.sin(fRad) * foreLen;
+
+        drawAnatomicalArm(c, rSx, rSy, rEx, rEy, rHx, rHy, contraction, flex, 1f, u, outlineW * 0.9f);
+        drawPawFist(c, rHx, rHy, foreDeg, flex > 0.45f, u, outlineW * 0.85f);
 
         // 6. Athletic Cat Torso & Powerlifting Belt
-        oval.set(ox + 40.5f * u, oy + 62.5f * u, ox + 63.5f * u, oy + 85.5f * u);
+        oval.set(ox + 39.5f * u, oy + 62.5f * u, ox + 62.5f * u, oy + 85.5f * u);
         fillPaint.setColor(Theme.ACCENT_PRIMARY);
         c.drawRoundRect(oval, 8f * u, 8f * u, fillPaint);
         strokePaint.setColor(Theme.BG_VOID);
         strokePaint.setStrokeWidth(outlineW);
         c.drawRoundRect(oval, 8f * u, 8f * u, strokePaint);
 
-        // Powerlifting belt
-        oval.set(ox + 40.8f * u, oy + 76.5f * u, ox + 63.2f * u, oy + 81.2f * u);
+        oval.set(ox + 39.8f * u, oy + 76.5f * u, ox + 62.2f * u, oy + 81.2f * u);
         fillPaint.setColor(Theme.ACCENT_BRIGHT);
         c.drawRoundRect(oval, 2f * u, 2f * u, fillPaint);
         strokePaint.setStrokeWidth(outlineW * 0.7f);
         c.drawRoundRect(oval, 2f * u, 2f * u, strokePaint);
         fillPaint.setColor(Theme.LIGHT);
-        c.drawRect(ox + 49.5f * u, oy + 77.2f * u, ox + 54.5f * u, oy + 80.5f * u, fillPaint);
+        c.drawRect(ox + 48.5f * u, oy + 77.2f * u, ox + 53.5f * u, oy + 80.5f * u, fillPaint);
 
         // 7. Cat Ears & Head
         drawTriangle(c,
-                ox + 38.5f * u, oy + 49f * u,
-                ox + 36.5f * u, oy + 34.5f * u,
-                ox + 48f * u, oy + 42.5f * u,
+                ox + 37.5f * u, oy + 49f * u,
+                ox + 35.5f * u, oy + 34.5f * u,
+                ox + 47f * u, oy + 42.5f * u,
                 Theme.LIGHT, outlineW);
         drawTriangle(c,
-                ox + 40f * u, oy + 47f * u,
-                ox + 38.8f * u, oy + 38.2f * u,
-                ox + 46f * u, oy + 43.2f * u,
+                ox + 39f * u, oy + 47f * u,
+                ox + 37.8f * u, oy + 38.2f * u,
+                ox + 45f * u, oy + 43.2f * u,
                 Theme.ACCENT_BRIGHT, 0f);
 
         drawTriangle(c,
-                ox + 65.5f * u, oy + 49f * u,
-                ox + 67.5f * u, oy + 34.5f * u,
-                ox + 56f * u, oy + 42.5f * u,
+                ox + 64.5f * u, oy + 49f * u,
+                ox + 66.5f * u, oy + 34.5f * u,
+                ox + 55f * u, oy + 42.5f * u,
                 Theme.LIGHT, outlineW);
         drawTriangle(c,
-                ox + 64f * u, oy + 47f * u,
-                ox + 65.2f * u, oy + 38.2f * u,
-                ox + 58f * u, oy + 43.2f * u,
+                ox + 63f * u, oy + 47f * u,
+                ox + 64.2f * u, oy + 38.2f * u,
+                ox + 57f * u, oy + 43.2f * u,
                 Theme.ACCENT_BRIGHT, 0f);
 
-        // Round cat head
-        oval.set(ox + 36.5f * u, oy + 41f * u, ox + 67.5f * u, oy + 65.5f * u);
+        oval.set(ox + 35.5f * u, oy + 41f * u, ox + 66.5f * u, oy + 65.5f * u);
         fillPaint.setColor(Theme.LIGHT);
         c.drawOval(oval, fillPaint);
         strokePaint.setColor(Theme.BG_VOID);
         strokePaint.setStrokeWidth(outlineW);
         c.drawOval(oval, strokePaint);
 
-        // Athletic green sweatband
+        // Sweatband
         path.reset();
-        path.moveTo(ox + 38.2f * u, oy + 47.2f * u);
-        path.quadTo(ox + 52f * u, oy + 44.8f * u, ox + 65.8f * u, oy + 47.2f * u);
+        path.moveTo(ox + 37.2f * u, oy + 47.2f * u);
+        path.quadTo(ox + 51f * u, oy + 44.8f * u, ox + 64.8f * u, oy + 47.2f * u);
         strokePaint.setColor(Theme.ACCENT_BRIGHT);
         strokePaint.setStrokeWidth(Math.max(2f, 3.2f * u));
         c.drawPath(path, strokePaint);
 
-        // 8. Eyes (Left-side eye winks when clicked! Right-side eye stays open & confident!)
+        // 8. Eyes (Left-side eye winks when clicked; right-side eye stays open & fierce!)
         strokePaint.setColor(Theme.BG_VOID);
         if (flex > 0.35f) {
-            // Left eye ("bagian kiri") winking!
             path.reset();
-            path.moveTo(ox + 42.5f * u, oy + 50.8f * u);
-            path.lineTo(ox + 48.2f * u, oy + 52.8f * u);
-            path.lineTo(ox + 42.5f * u, oy + 54.8f * u);
+            path.moveTo(ox + 41.5f * u, oy + 50.8f * u);
+            path.lineTo(ox + 47.2f * u, oy + 52.8f * u);
+            path.lineTo(ox + 41.5f * u, oy + 54.8f * u);
             strokePaint.setStrokeWidth(Math.max(1.6f, 2.1f * u));
             c.drawPath(path, strokePaint);
         } else {
-            // Max-effort straining left eye + sweat drop on left temple
             fillPaint.setColor(Theme.BG_VOID);
-            c.drawCircle(ox + 46.2f * u, oy + 52.8f * u, 2.4f * u, fillPaint);
+            c.drawCircle(ox + 45.2f * u, oy + 52.8f * u, 2.4f * u, fillPaint);
             fillPaint.setColor(Theme.LIGHT);
-            c.drawCircle(ox + 45.6f * u, oy + 52.1f * u, 0.8f * u, fillPaint);
+            c.drawCircle(ox + 44.6f * u, oy + 52.1f * u, 0.8f * u, fillPaint);
 
             strokePaint.setStrokeWidth(Math.max(1.3f, 1.8f * u));
-            c.drawLine(ox + 42.5f * u, oy + 49.4f * u, ox + 49.0f * u, oy + 51.0f * u, strokePaint);
+            c.drawLine(ox + 41.5f * u, oy + 49.4f * u, ox + 48.0f * u, oy + 51.0f * u, strokePaint);
 
-            // Sweat drop showing maximum effort
             path.reset();
-            path.moveTo(ox + 39.5f * u, oy + 50.5f * u);
-            path.quadTo(ox + 37.5f * u, oy + 54.8f * u, ox + 39.5f * u, oy + 55.8f * u);
-            path.quadTo(ox + 41.5f * u, oy + 54.8f * u, ox + 39.5f * u, oy + 50.5f * u);
+            path.moveTo(ox + 38.5f * u, oy + 50.5f * u);
+            path.quadTo(ox + 36.5f * u, oy + 54.8f * u, ox + 38.5f * u, oy + 55.8f * u);
+            path.quadTo(ox + 40.5f * u, oy + 54.8f * u, ox + 38.5f * u, oy + 50.5f * u);
             fillPaint.setColor(SWEAT_BLUE);
             c.drawPath(path, fillPaint);
         }
 
-        // Right-side eye (always open; fierce in max-lift, confident in flex)
         fillPaint.setColor(Theme.BG_VOID);
-        c.drawCircle(ox + 57.8f * u, oy + 52.8f * u, 2.4f * u, fillPaint);
+        c.drawCircle(ox + 56.8f * u, oy + 52.8f * u, 2.4f * u, fillPaint);
         fillPaint.setColor(Theme.LIGHT);
-        c.drawCircle(ox + 57.2f * u, oy + 52.1f * u, 0.85f * u, fillPaint);
+        c.drawCircle(ox + 56.2f * u, oy + 52.1f * u, 0.85f * u, fillPaint);
         strokePaint.setColor(Theme.BG_VOID);
         strokePaint.setStrokeWidth(Math.max(1.3f, 1.8f * u));
         if (flex > 0.35f) {
-            c.drawLine(ox + 55.0f * u, oy + 49.8f * u, ox + 61.2f * u, oy + 49.2f * u, strokePaint);
+            c.drawLine(ox + 54.0f * u, oy + 49.8f * u, ox + 60.2f * u, oy + 49.0f * u, strokePaint);
         } else {
-            c.drawLine(ox + 61.5f * u, oy + 49.4f * u, ox + 55.0f * u, oy + 51.0f * u, strokePaint);
+            c.drawLine(ox + 60.5f * u, oy + 49.4f * u, ox + 54.0f * u, oy + 51.0f * u, strokePaint);
         }
 
         // Nose
         drawTriangle(c,
-                ox + 50.2f * u, oy + 55.2f * u,
-                ox + 53.8f * u, oy + 55.2f * u,
-                ox + 52.0f * u, oy + 57.1f * u,
+                ox + 49.2f * u, oy + 55.2f * u,
+                ox + 52.8f * u, oy + 55.2f * u,
+                ox + 51.0f * u, oy + 57.1f * u,
                 Theme.ACCENT_PRIMARY, 0f);
 
-        // Mouth: clenched gritted teeth at max effort (idle) -> confident champion grin on click!
+        // Mouth: clenched gritted teeth in max lift -> open roaring battle-cry mouth when flexing!
         if (flex > 0.4f) {
-            path.reset();
-            path.moveTo(ox + 47.5f * u, oy + 58.6f * u);
-            path.quadTo(ox + 52f * u, oy + 63.0f * u, ox + 57.2f * u, oy + 57.8f * u);
+            float roarOpen = (0.75f + 0.25f * squeezeWave) * u;
+            oval.set(ox + 46.2f * u, oy + 57.8f * u, ox + 55.8f * u, oy + 57.8f * u + 5.4f * roarOpen);
+            fillPaint.setColor(FIRE_OUTER);
+            c.drawRoundRect(oval, 2.6f * u, 2.6f * u, fillPaint);
+            // Tiny upper cat fangs inside the roaring mouth
+            drawTriangle(c, ox + 47.4f * u, oy + 58.0f * u, ox + 49.0f * u, oy + 58.0f * u, ox + 48.2f * u, oy + 59.8f * u, 0xFFFFFFFF, 0f);
+            drawTriangle(c, ox + 53.0f * u, oy + 58.0f * u, ox + 54.6f * u, oy + 58.0f * u, ox + 53.8f * u, oy + 59.8f * u, 0xFFFFFFFF, 0f);
             strokePaint.setColor(Theme.BG_VOID);
-            strokePaint.setStrokeWidth(Math.max(1.4f, 1.9f * u));
-            c.drawPath(path, strokePaint);
+            strokePaint.setStrokeWidth(Math.max(1.2f, 1.5f * u));
+            c.drawRoundRect(oval, 2.6f * u, 2.6f * u, strokePaint);
         } else {
-            oval.set(ox + 46.8f * u, oy + 58.0f * u, ox + 57.2f * u, oy + 61.8f * u);
+            oval.set(ox + 45.8f * u, oy + 58.0f * u, ox + 56.2f * u, oy + 61.8f * u);
             fillPaint.setColor(0xFFFFFFFF);
             c.drawRoundRect(oval, 1.8f * u, 1.8f * u, fillPaint);
             strokePaint.setColor(Theme.BG_VOID);
             strokePaint.setStrokeWidth(Math.max(1.1f, 1.4f * u));
             c.drawRoundRect(oval, 1.8f * u, 1.8f * u, strokePaint);
-            c.drawLine(ox + 47.4f * u, oy + 59.9f * u, ox + 56.6f * u, oy + 59.9f * u, strokePaint);
+            c.drawLine(ox + 46.4f * u, oy + 59.9f * u, ox + 55.6f * u, oy + 59.9f * u, strokePaint);
         }
 
         // Whiskers
         strokePaint.setColor(Theme.BG_VOID);
         strokePaint.setStrokeWidth(Math.max(1.0f, 1.2f * u));
-        c.drawLine(ox + 33.5f * u, oy + 54.5f * u, ox + 39.2f * u, oy + 55.2f * u, strokePaint);
-        c.drawLine(ox + 34.0f * u, oy + 57.8f * u, ox + 39.5f * u, oy + 57.4f * u, strokePaint);
-        c.drawLine(ox + 70.5f * u, oy + 54.5f * u, ox + 64.8f * u, oy + 55.2f * u, strokePaint);
-        c.drawLine(ox + 70.0f * u, oy + 57.8f * u, ox + 64.5f * u, oy + 57.4f * u, strokePaint);
+        c.drawLine(ox + 32.5f * u, oy + 54.5f * u, ox + 38.2f * u, oy + 55.2f * u, strokePaint);
+        c.drawLine(ox + 33.0f * u, oy + 57.8f * u, ox + 38.5f * u, oy + 57.4f * u, strokePaint);
+        c.drawLine(ox + 69.5f * u, oy + 54.5f * u, ox + 63.8f * u, oy + 55.2f * u, strokePaint);
+        c.drawLine(ox + 69.0f * u, oy + 57.8f * u, ox + 63.5f * u, oy + 57.4f * u, strokePaint);
 
-        // Only continue invalidating while click animation is active!
         if (isAnimating && isAttachedToWindow() && getWindowVisibility() == VISIBLE && isShown()) {
             postInvalidateOnAnimation();
         }
     }
 
+    /**
+     * Renders an anatomical upper arm (deltoid tie-in + elongated fusiform biceps brachii belly +
+     * triceps sweep) and tapered brachioradialis forearm along the true bone vectors.
+     */
+    private void drawAnatomicalArm(Canvas c, float sx, float sy, float ex, float ey, float hx, float hy,
+                                   float contraction, float flexAmount, float sideSign, float u, float sw) {
+        // --- 1. Upper arm (Shoulder -> Elbow) with elongated spindle-shaped biceps brachii ---
+        float dx1 = ex - sx;
+        float dy1 = ey - sy;
+        float len1 = Math.max(1f, (float) Math.hypot(dx1, dy1));
+        float ux1 = dx1 / len1;
+        float uy1 = dy1 / len1;
+        // Normal pointing toward the bicep crest (upward when horizontal, inward when overhead)
+        float bx1 = uy1 * sideSign;
+        float by1 = -ux1 * sideSign;
+
+        float baseShoulder = 2.9f * u;
+        float deltoidCap = (3.3f + 0.9f * contraction) * u;
+        float tieIn = 2.45f * u;
+        // Elongated fusiform bicep belly stretching from t=0.20 all the way to t=0.88!
+        float bicepRiseProx = (2.8f + 4.2f * contraction) * u;
+        float bicepRiseDist = (2.7f + 4.5f * contraction) * u;
+        float elbowFold = 2.1f * u;
+        float tricepSweep = (2.7f + 1.15f * contraction) * u;
+
+        armPath.reset();
+        // Start at top of shoulder -> deltoid curve -> deltoid-bicep tie-in crease (t=0.20)
+        armPath.moveTo(sx + bx1 * baseShoulder, sy + by1 * baseShoulder);
+        armPath.quadTo(
+                sx + ux1 * (len1 * 0.11f) + bx1 * deltoidCap,
+                sy + uy1 * (len1 * 0.11f) + by1 * deltoidCap,
+                sx + ux1 * (len1 * 0.20f) + bx1 * tieIn,
+                sy + uy1 * (len1 * 0.20f) + by1 * tieIn);
+        // Elongated spindle-shaped biceps brachii belly spanning 68% of the humerus (t=0.20 -> 0.88)
+        armPath.cubicTo(
+                sx + ux1 * (len1 * 0.34f) + bx1 * bicepRiseProx,
+                sy + uy1 * (len1 * 0.34f) + by1 * bicepRiseProx,
+                sx + ux1 * (len1 * 0.75f) + bx1 * bicepRiseDist,
+                sy + uy1 * (len1 * 0.75f) + by1 * bicepRiseDist,
+                sx + ux1 * (len1 * 0.90f) + bx1 * elbowFold,
+                sy + uy1 * (len1 * 0.90f) + by1 * elbowFold);
+        // Wrap around pointed olecranon elbow tip (t=1.04)
+        armPath.quadTo(
+                ex + ux1 * (2.2f * u),
+                ey + uy1 * (2.2f * u),
+                ex - bx1 * (2.4f * u),
+                ey - by1 * (2.4f * u));
+        // Long triceps sweep underneath from elbow back to armpit
+        armPath.cubicTo(
+                sx + ux1 * (len1 * 0.68f) - bx1 * tricepSweep,
+                sy + uy1 * (len1 * 0.68f) - by1 * tricepSweep,
+                sx + ux1 * (len1 * 0.28f) - bx1 * (tricepSweep * 0.95f),
+                sy + uy1 * (len1 * 0.28f) - by1 * (tricepSweep * 0.95f),
+                sx - bx1 * baseShoulder,
+                sy - by1 * baseShoulder);
+        armPath.close();
+
+        fillPaint.setColor(Theme.LIGHT);
+        c.drawPath(armPath, fillPaint);
+        strokePaint.setColor(Theme.BG_VOID);
+        strokePaint.setStrokeWidth(sw);
+        c.drawPath(armPath, strokePaint);
+
+        // Internal elongated muscle separation striation & tension accent when flexing
+        if (flexAmount > 0.35f) {
+            // Subtle brachialis groove running lengthwise beneath the elongated bicep belly
+            armPath.reset();
+            armPath.moveTo(
+                    sx + ux1 * (len1 * 0.27f) + bx1 * (1.3f * u),
+                    sy + uy1 * (len1 * 0.27f) + by1 * (1.3f * u));
+            armPath.quadTo(
+                    sx + ux1 * (len1 * 0.54f) + bx1 * ((2.1f + 1.1f * contraction) * u),
+                    sy + uy1 * (len1 * 0.54f) + by1 * ((2.1f + 1.1f * contraction) * u),
+                    sx + ux1 * (len1 * 0.82f) + bx1 * (1.2f * u),
+                    sy + uy1 * (len1 * 0.82f) + by1 * (1.2f * u));
+            strokePaint.setColor(Theme.SLATE);
+            strokePaint.setStrokeWidth(Math.max(1.0f, 1.15f * u));
+            c.drawPath(armPath, strokePaint);
+
+            // Elongated highlight arc above the flexed bicep ridge
+            if (contraction > 0.55f) {
+                armPath.reset();
+                float lift = bicepRiseDist + 2.2f * u;
+                armPath.moveTo(
+                        sx + ux1 * (len1 * 0.34f) + bx1 * (lift * 0.88f),
+                        sy + uy1 * (len1 * 0.34f) + by1 * (lift * 0.88f));
+                armPath.quadTo(
+                        sx + ux1 * (len1 * 0.55f) + bx1 * (lift * 1.06f),
+                        sy + uy1 * (len1 * 0.55f) + by1 * (lift * 1.06f),
+                        sx + ux1 * (len1 * 0.76f) + bx1 * (lift * 0.88f),
+                        sy + uy1 * (len1 * 0.76f) + by1 * (lift * 0.88f));
+                strokePaint.setColor(Theme.ACCENT_BRIGHT);
+                strokePaint.setStrokeWidth(Math.max(1.2f, 1.45f * u));
+                c.drawPath(armPath, strokePaint);
+            }
+        }
+
+        // --- 2. Tapered Forearm (Elbow -> Wrist) with brachioradialis contour ---
+        float dx2 = hx - ex;
+        float dy2 = hy - ey;
+        float len2 = Math.max(1f, (float) Math.hypot(dx2, dy2));
+        float ux2 = dx2 / len2;
+        float uy2 = dy2 / len2;
+        float bx2 = uy2 * sideSign;
+        float by2 = -ux2 * sideSign;
+
+        float foreBellyIn = (2.8f + 0.9f * contraction) * u;
+        float foreBellyOut = (2.5f + 0.5f * contraction) * u;
+        float wristHalf = 1.85f * u;
+
+        armPath.reset();
+        armPath.moveTo(ex + bx2 * (2.2f * u), ey + by2 * (2.2f * u));
+        armPath.cubicTo(
+                ex + ux2 * (len2 * 0.24f) + bx2 * foreBellyIn,
+                ey + uy2 * (len2 * 0.24f) + by2 * foreBellyIn,
+                ex + ux2 * (len2 * 0.65f) + bx2 * (wristHalf * 1.2f),
+                ey + uy2 * (len2 * 0.65f) + by2 * (wristHalf * 1.2f),
+                hx + bx2 * wristHalf,
+                hy + by2 * wristHalf);
+        armPath.lineTo(hx - bx2 * wristHalf, hy - by2 * wristHalf);
+        armPath.cubicTo(
+                ex + ux2 * (len2 * 0.65f) - bx2 * (wristHalf * 1.15f),
+                ey + uy2 * (len2 * 0.65f) - by2 * (wristHalf * 1.15f),
+                ex + ux2 * (len2 * 0.26f) - bx2 * foreBellyOut,
+                ey + uy2 * (len2 * 0.26f) - by2 * foreBellyOut,
+                ex - bx2 * (2.3f * u),
+                ey - by2 * (2.3f * u));
+        armPath.close();
+
+        fillPaint.setColor(Theme.LIGHT);
+        c.drawPath(armPath, fillPaint);
+        strokePaint.setColor(Theme.BG_VOID);
+        strokePaint.setStrokeWidth(sw);
+        c.drawPath(armPath, strokePaint);
+    }
+
+    private void drawPawFist(Canvas c, float cx, float cy, float angleDeg, boolean clenchedDetail,
+                             float u, float sw) {
+        c.save();
+        c.translate(cx, cy);
+        c.rotate(angleDeg);
+        oval.set(-3.1f * u, -3.5f * u, 3.4f * u, 3.5f * u);
+        fillPaint.setColor(Theme.LIGHT);
+        c.drawRoundRect(oval, 2.4f * u, 2.4f * u, fillPaint);
+        strokePaint.setColor(Theme.BG_VOID);
+        strokePaint.setStrokeWidth(sw);
+        c.drawRoundRect(oval, 2.4f * u, 2.4f * u, strokePaint);
+        if (clenchedDetail) {
+            strokePaint.setStrokeWidth(Math.max(1.0f, 1.15f * u));
+            c.drawLine(-0.6f * u, -2.0f * u, -0.6f * u, 2.0f * u, strokePaint);
+            c.drawLine(-2.2f * u, 0f, 1.1f * u, 0f, strokePaint);
+        }
+        c.restore();
+    }
+
     private void drawFireBackdrop(Canvas c, float ox, float oy, float u, double t, float animFactor,
                                   float scale, int color, double phase) {
-        float cx = ox + 52f * u;
+        float cx = ox + 51f * u;
         float base = oy + 96f * u;
         float rx = 31f * u * scale;
         float h = 66f * u * scale;
@@ -405,28 +640,6 @@ public final class BurningCatStreakView extends View {
         strokePaint.setColor(Theme.LIGHT);
         strokePaint.setStrokeWidth(Math.max(1.8f, innerW));
         c.drawLine(x1, y1, x2, y2, strokePaint);
-    }
-
-    private void drawArmChain(Canvas c, float sx, float sy, float ex, float ey, float hx, float hy,
-                              float outerW, float innerW) {
-        path.reset();
-        path.moveTo(sx, sy);
-        path.lineTo(ex, ey);
-        path.lineTo(hx, hy);
-        strokePaint.setColor(Theme.BG_VOID);
-        strokePaint.setStrokeWidth(Math.max(3f, outerW));
-        c.drawPath(path, strokePaint);
-        strokePaint.setColor(Theme.LIGHT);
-        strokePaint.setStrokeWidth(Math.max(1.8f, innerW));
-        c.drawPath(path, strokePaint);
-    }
-
-    private void drawGripPaw(Canvas c, float cx, float cy, float r, float sw) {
-        fillPaint.setColor(Theme.LIGHT);
-        c.drawCircle(cx, cy, r, fillPaint);
-        strokePaint.setColor(Theme.BG_VOID);
-        strokePaint.setStrokeWidth(sw);
-        c.drawCircle(cx, cy, r, strokePaint);
     }
 
     private void drawFootPaw(Canvas c, float l, float top, float r, float bot, float sw) {

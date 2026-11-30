@@ -114,6 +114,10 @@ public final class DragReorderListView extends FrameLayout {
         return headerContainer;
     }
 
+    public ScrollView getScrollView() {
+        return scrollView;
+    }
+
     public LinearLayout getFooterContainer() {
         return footerContainer;
     }

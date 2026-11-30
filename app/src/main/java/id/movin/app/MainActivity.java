@@ -20,6 +20,7 @@ import android.text.TextWatcher;
 import android.util.TypedValue;
 import android.view.Gravity;
 import android.view.HapticFeedbackConstants;
+import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.Window;
@@ -36,6 +37,7 @@ import android.widget.Toast;
 import id.movin.app.data.WorkoutRepository;
 import id.movin.app.model.ExerciseItem;
 import id.movin.app.model.WorkoutLog;
+import id.movin.app.ui.AnimatedGradientBgView;
 import id.movin.app.ui.AvatarView;
 import id.movin.app.ui.BurningCatStreakView;
 import id.movin.app.ui.DragReorderListView;
@@ -71,6 +73,8 @@ public final class MainActivity extends Activity {
     };
 
     private WorkoutRepository repo;
+    private AnimatedGradientBgView gradientBg;
+    private float lastTouchY = 0f;
     private SidebarDrawerLayout drawerLayout;
     private FrameLayout screenContainer;
     private TextView topbarTitle;
@@ -246,9 +250,12 @@ public final class MainActivity extends Activity {
         FrameLayout rootStack = new FrameLayout(this);
         rootStack.setBackgroundColor(Theme.BG_VOID);
 
+        gradientBg = new AnimatedGradientBgView(this);
+        rootStack.addView(gradientBg, new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+
         LinearLayout mainShell = new LinearLayout(this);
         mainShell.setOrientation(LinearLayout.VERTICAL);
-        mainShell.setBackgroundColor(Theme.BG_VOID);
 
         mainShell.addView(buildTopBar(), new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
@@ -268,6 +275,13 @@ public final class MainActivity extends Activity {
         buildPriorityView();
         buildProfileView();
         buildBackupView();
+
+        attachScrollBoost(dashboardDragList.getScrollView());
+        attachScrollBoost(priorityDragList.getScrollView());
+        attachScrollBoost(progressView);
+        attachScrollBoost(manageView);
+        attachScrollBoost(profileView);
+        attachScrollBoost(backupView);
 
         drawerLayout = new SidebarDrawerLayout(this, mainShell, this::switchNav);
         rootStack.addView(drawerLayout, new FrameLayout.LayoutParams(
@@ -297,6 +311,31 @@ public final class MainActivity extends Activity {
     protected void onPause() {
         super.onPause();
         mainHandler.removeCallbacks(minuteRefreshTask);
+    }
+
+    private void attachScrollBoost(ScrollView sv) {
+        if (sv == null) return;
+        sv.setOnScrollChangeListener((v, scrollX, scrollY, oldScrollX, oldScrollY) -> {
+            if (gradientBg != null) {
+                gradientBg.onUserScrolled(scrollY - oldScrollY);
+            }
+        });
+    }
+
+    @Override
+    public boolean dispatchTouchEvent(MotionEvent ev) {
+        int action = ev.getActionMasked();
+        if (action == MotionEvent.ACTION_DOWN) {
+            lastTouchY = ev.getRawY();
+        } else if (action == MotionEvent.ACTION_MOVE) {
+            float ry = ev.getRawY();
+            float dy = ry - lastTouchY;
+            lastTouchY = ry;
+            if (gradientBg != null && Math.abs(dy) > 1.5f) {
+                gradientBg.onUserScrolled(dy * 0.55f);
+            }
+        }
+        return super.dispatchTouchEvent(ev);
     }
 
     @Override
