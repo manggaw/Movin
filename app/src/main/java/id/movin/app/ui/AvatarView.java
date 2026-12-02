@@ -7,7 +7,6 @@ import android.graphics.Canvas;
 import android.graphics.Matrix;
 import android.graphics.Paint;
 import android.graphics.Shader;
-import android.graphics.Typeface;
 import android.view.View;
 
 /**
@@ -33,7 +32,7 @@ public final class AvatarView extends View {
         borderPaint.setColor(Theme.ACCENT_BRIGHT);
 
         textPaint.setColor(Theme.LIGHT);
-        textPaint.setTypeface(Typeface.DEFAULT_BOLD);
+        textPaint.setTypeface(Theme.fontHeading(ctx));
         textPaint.setTextAlign(Paint.Align.CENTER);
     }
 
@@ -78,7 +77,7 @@ public final class AvatarView extends View {
             c.drawCircle(cx, cy, innerR, imagePaint);
         } else {
             c.drawCircle(cx, cy, innerR, bgPaint);
-            textPaint.setTextSize(r * 0.82f);
+            textPaint.setTextSize(r * 0.90f);
             Paint.FontMetrics fm = textPaint.getFontMetrics();
             float textY = cy - (fm.ascent + fm.descent) * 0.5f;
             c.drawText(initial, cx, textY, textPaint);

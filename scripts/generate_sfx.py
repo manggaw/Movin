@@ -228,9 +228,50 @@ def generate_cat_roar_sfx():
     write_wav(os.path.join(RAW_DIR, "sfx_cat_roar.wav"), out)
 
 
+def generate_bell_ting_sfx():
+    """
+    Synthesizes a bright, crisp metallic bell "ting!" sound for workout checklist completion
+    using harmonic + classic inharmonic bell partials, subtle dual-mode shimmer, and a clean strike.
+    """
+    dur = 0.78
+    n = int(SR * dur)
+    out = [0.0] * n
+
+    # Classic bright bell partials: (freq_hz, amplitude, decay_rate_per_sec)
+    partials = [
+        (1046.5, 0.24, 5.4),    # C6 warm hum body
+        (2093.0, 0.92, 4.6),    # C7 primary ringing "ting!"
+        (2095.2, 0.36, 4.9),    # Slight detuned twin mode for real bell shimmer
+        (3136.0, 0.42, 7.2),    # G7 bright harmonic overtone
+        (4186.0, 0.28, 10.5),   # C8 sparkle octave
+        (5768.0, 0.20, 17.5),   # Inharmonic bell metallic ping (~2.756x)
+        (8372.0, 0.11, 34.0),   # Crisp high metallic strike sheen
+    ]
+
+    for i in range(n):
+        t = i / SR
+        # Ultra-clean fast strike attack (1.4 ms) + soft end fade-out
+        attack = 1.0 - math.exp(-t / 0.0014)
+        tail_fade = 1.0 if t < (dur - 0.06) else max(0.0, (dur - t) / 0.06)
+
+        val = 0.0
+        for freq, amp, decay in partials:
+            val += amp * math.exp(-decay * t) * math.sin(2.0 * math.pi * freq * t)
+
+        # Tiny metallic striker impact ping at t = 0..0.008s
+        if t < 0.008:
+            strike = 0.32 * math.exp(-520.0 * t) * math.sin(2.0 * math.pi * 6450.0 * t)
+            val += strike
+
+        out[i] = val * attack * tail_fade
+
+    write_wav(os.path.join(RAW_DIR, "sfx_bell_ting.wav"), out)
+
+
 def main():
     generate_fire_sfx()
     generate_cat_roar_sfx()
+    generate_bell_ting_sfx()
 
 
 if __name__ == "__main__":

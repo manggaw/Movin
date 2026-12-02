@@ -81,16 +81,26 @@ def main():
     assert "uses-permission:" not in badging, f"Unexpected permission in APK:\n{badging}"
     print("OK 5/6: Manifest badging (id.movin.app / Movin') & zero permissions verified")
 
-    # 6. Inspect APK zip internals & ensure zero HTML/CSS/JS anywhere
+    # 6. Inspect APK zip internals, bundled fonts, SFX, & ensure zero HTML/CSS/JS anywhere
+    expected_fonts = (
+        "res/font/barlow_condensed_bold.ttf",
+        "res/font/barlow_condensed_extrabold.ttf",
+        "res/font/barlow_condensed_extrabold_italic.ttf",
+        "res/font/plus_jakarta_sans_medium.ttf",
+        "res/font/plus_jakarta_sans_semibold.ttf",
+        "res/font/plus_jakarta_sans_bold.ttf",
+    )
     with zipfile.ZipFile(APK_PATH, "r") as zf:
         names = zf.namelist()
         assert "classes.dex" in names, "classes.dex missing"
         assert "resources.arsc" in names, "resources.arsc missing"
         arsc_info = zf.getinfo("resources.arsc")
         assert arsc_info.compress_type == zipfile.ZIP_STORED, "resources.arsc must be uncompressed!"
-        for wav_entry in ("res/raw/sfx_fire.wav", "res/raw/sfx_cat_roar.wav"):
+        for wav_entry in ("res/raw/sfx_fire.wav", "res/raw/sfx_cat_roar.wav", "res/raw/sfx_bell_ting.wav"):
             assert wav_entry in names, f"{wav_entry} missing from APK"
             assert zf.getinfo(wav_entry).compress_type == zipfile.ZIP_STORED, f"{wav_entry} must be uncompressed!"
+        for font_entry in expected_fonts:
+            assert font_entry in names, f"{font_entry} missing from APK"
         dex_bytes = zf.read("classes.dex")
         assert dex_bytes.startswith(b"dex\n"), "Invalid DEX header"
         for n in names:
@@ -105,7 +115,7 @@ def main():
     if os.path.exists(BUILD):
         shutil.rmtree(BUILD)
 
-    print("OK 6/6: Uncompressed resources.arsc, valid DEX, and zero HTML/Web files verified")
+    print("OK 6/6: Uncompressed resources.arsc, bundled fonts, SFX, valid DEX, and zero Web files verified")
     print("ALL APK VERIFICATION CHECKS PASSED")
 
 

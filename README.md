@@ -5,7 +5,7 @@
 <h1 align="center">Movin'</h1>
 
 <p align="center">
-  Aplikasi <b>Exercise & Workout Progress Tracker</b> Android native yang ringan (~89 KB), cepat, dan berjalan <b>100% offline</b> tanpa izin internet maupun iklan.
+  Aplikasi <b>Exercise & Workout Progress Tracker</b> Android native yang ringan (~485 KB termasuk font & SFX lokal), cepat, dan berjalan <b>100% offline</b> tanpa izin internet maupun iklan.
 </p>
 
 <p align="center">
@@ -17,19 +17,18 @@
 ## Fitur Utama
 
 - **Dashboard Harian & Indikator Mingguan**
-  - Sapaan otomatis sesuai waktu lokal serta hari & tanggal aktif di *top bar*.
-  - Ceklis latihan cepat 1-ketuk sesuai target, atau ketuk kartu latihan untuk mencatat angka aktual (*set, repetisi, beban kg, durasi menit, jarak km*, serta catatan latihan).
-  - Indikator hari aktif mingguan (`Sen` – `Min`) dan progres penyelesaian harian.
+  - Sapaan acak otomatis (120 variasi Pagi, Siang, Sore, Malam) setiap kali aplikasi dibuka serta hari & tanggal aktif di *top bar*.
+  - Ceklis latihan cepat 1-ketuk sesuai jadwal hari ini dengan efek suara bel *"ting!"*, atau ketuk kartu latihan untuk mencatat angka aktual (*set, repetisi, beban kg, durasi menit, jarak km*, serta catatan latihan).
+  - Indikator hari aktif mingguan (`Sen` – `Min`) yang dapat diklik untuk langsung membuka riwayat *read-only* hari tersebut.
 - **Kartu Streak Interaktif**
   - Menghitung *streak* hari latihan beruntun secara otomatis beserta rekor *streak* terbaik.
-  - Dilengkapi ilustrasi maskot kucing mengangkat *barbell* yang merespons ketukan dengan animasi *flexing* otot, kedipan mata, dan efek kobaran api.
-- **Progres, Diagram Garis & Rekor Pribadi (PR)**
-  - Diagram garis (*line chart*) aktivitas latihan 7 hari terakhir yang digambar langsung menggunakan Android `Canvas`.
-  - Deteksi **Rekor Baru (PR)** otomatis dan indikator tren performa di setiap jenis latihan.
-  - Pengaturan target hari latihan mingguan (`1–7` hari/minggu) dan daftar riwayat latihan kronologis.
-- **Kelola & Urutkan Program Olahraga**
-  - Mendukung kategori `Kekuatan`, `Kardio`, `Core`, dan `Fleksibilitas`.
-  - Dua mode pengukuran: **Set & Rep (+ Beban kg opsional)** dan **Durasi Menit (+ Jarak km opsional)**.
+  - Dilengkapi ilustrasi maskot kucing mengangkat *barbell* yang merespons ketukan dengan animasi *flexing* otot, kedipan mata, efek kobaran api, serta efek suara lokal.
+- **Progres Latihan & Riwayat Latihan Terpisah**
+  - **Progres Latihan**: diagram garis (*line chart*) aktivitas 7 hari terakhir, pengaturan target mingguan (`1–7` hari/minggu), deteksi **Rekor Baru (PR)** otomatis, dan indikator tren performa.
+  - **Riwayat Latihan**: ringkasan *read-only* yang dikelompokkan berdasarkan hari untuk melihat olahraga yang dilakukan dan yang terlewat.
+- **Kelola Jadwal Mingguan & Urutkan Program Olahraga**
+  - Pengelompokan kontainer jadwal mingguan per hari (**Hari Senin** – **Hari Minggu** & **Setiap Hari**) yang dapat dibuka/tutup agar daftar tetap rapi.
+  - Form ringkas berbasis *Dropdown* untuk **Hari**, **Sesi Latihan**, **Kategori** (`Kekuatan`, `Kardio`, `Core`, `Fleksibilitas`), **Tipe Pengukuran** (**Set & Rep** / **Durasi**), dan **Posisi Urutan**.
   - Pengaturan urutan prioritas latihan secara *drag-and-drop* (`⋮⋮`) maupun tombol naik/turun.
 - **Profil Pengguna & Backup Lokal (`.json`)**
   - Kustomisasi nama panggilan dan foto profil bundar (*auto-crop* lokal tanpa izin akses penyimpanan).
@@ -79,6 +78,7 @@ movin/
 │       │   │   ├── AvatarView.java
 │       │   │   ├── BurningCatStreakView.java
 │       │   │   ├── DragReorderListView.java
+│       │   │   ├── DropdownField.java
 │       │   │   ├── ExerciseCardView.java
 │       │   │   ├── IconView.java
 │       │   │   ├── SidebarDrawerLayout.java
@@ -90,6 +90,7 @@ movin/
 │       └── res/
 ├── scripts/
 │   ├── build_apk.py
+│   ├── fetch_fonts.py
 │   ├── generate_android_icons.py
 │   ├── generate_sfx.py
 │   ├── TestSuite.java

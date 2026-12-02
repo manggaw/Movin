@@ -1,7 +1,6 @@
 package id.movin.app.ui;
 
 import android.content.Context;
-import android.graphics.Typeface;
 import android.util.TypedValue;
 import android.view.Gravity;
 import android.view.View;
@@ -42,6 +41,11 @@ public final class ExerciseCardView extends LinearLayout {
 
     public ExerciseCardView(Context ctx, ExerciseItem item, WorkoutLog todayLog, int rank, int total,
                             int mode, boolean allowDrag, CardListener listener) {
+        this(ctx, item, todayLog, rank, total, mode, allowDrag, mode == MODE_PRIORITY, listener);
+    }
+
+    public ExerciseCardView(Context ctx, ExerciseItem item, WorkoutLog todayLog, int rank, int total,
+                            int mode, boolean allowDrag, boolean showDayBadge, CardListener listener) {
         super(ctx);
         this.item = item;
         this.mode = mode;
@@ -96,7 +100,7 @@ public final class ExerciseCardView extends LinearLayout {
         titleView = new TextView(ctx);
         titleView.setText(item.name);
         titleView.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15.5f);
-        titleView.setTypeface(Typeface.DEFAULT_BOLD);
+        titleView.setTypeface(Theme.fontBodyBold(ctx));
         if (doneToday && mode == MODE_DASHBOARD) {
             titleView.setTextColor(Theme.TEXT_SECONDARY);
         } else {
@@ -112,15 +116,30 @@ public final class ExerciseCardView extends LinearLayout {
         metaRow.setLayoutParams(metaLp);
 
         rankBadge = new TextView(ctx);
-        rankBadge.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11.5f);
-        rankBadge.setTypeface(Typeface.DEFAULT_BOLD);
+        rankBadge.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12.5f);
+        rankBadge.setTypeface(Theme.fontStat(ctx));
+        rankBadge.setLetterSpacing(0.03f);
         rankBadge.setPadding(Theme.dp(ctx, 9), Theme.dp(ctx, 2), Theme.dp(ctx, 9), Theme.dp(ctx, 2));
         metaRow.addView(rankBadge);
+
+        if (showDayBadge && item.day != null && !item.day.isEmpty()) {
+            TextView dayTv = new TextView(ctx);
+            dayTv.setText(item.day);
+            dayTv.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11f);
+            dayTv.setTypeface(Theme.fontBodyBold(ctx));
+            dayTv.setTextColor(Theme.ACCENT_BRIGHT);
+            dayTv.setPadding(Theme.dp(ctx, 8), Theme.dp(ctx, 2), Theme.dp(ctx, 8), Theme.dp(ctx, 2));
+            dayTv.setBackground(Theme.roundedBox(Theme.BG_ACCENT_SOFT, Theme.BORDER_DARK_GREEN,
+                    Math.max(1, Theme.dp(ctx, 1)), Theme.dpf(ctx, 999)));
+            LayoutParams dayLp = new LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT);
+            dayLp.leftMargin = Theme.dp(ctx, 6);
+            metaRow.addView(dayTv, dayLp);
+        }
 
         TextView catTv = new TextView(ctx);
         catTv.setText(item.category);
         catTv.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11.5f);
-        catTv.setTypeface(Typeface.DEFAULT_BOLD);
+        catTv.setTypeface(Theme.fontBodySemi(ctx));
         catTv.setTextColor(Theme.TEXT_SECONDARY);
         catTv.setPadding(Theme.dp(ctx, 9), Theme.dp(ctx, 2), Theme.dp(ctx, 9), Theme.dp(ctx, 2));
         catTv.setBackground(Theme.roundedBox(Theme.BG_ELEVATED, Theme.BORDER_DARK,
@@ -132,7 +151,8 @@ public final class ExerciseCardView extends LinearLayout {
         if (mode == MODE_DASHBOARD && !item.session.isEmpty()) {
             TextView sessTv = new TextView(ctx);
             sessTv.setText(item.session);
-            sessTv.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12.5f);
+            sessTv.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f);
+            sessTv.setTypeface(Theme.fontBody(ctx));
             sessTv.setTextColor(Theme.TEXT_MUTED);
             LayoutParams sLp = new LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT);
             sLp.leftMargin = Theme.dp(ctx, 8);
@@ -149,10 +169,11 @@ public final class ExerciseCardView extends LinearLayout {
             if (doneToday) {
                 detailTv.setText("Tercatat: " + todayLog.getResultSummary());
                 detailTv.setTextColor(Theme.ACCENT_BRIGHT);
-                detailTv.setTypeface(Typeface.DEFAULT_BOLD);
+                detailTv.setTypeface(Theme.fontBodySemi(ctx));
             } else {
                 detailTv.setText("Target: " + item.getTargetSummary() + "  •  Catat →");
                 detailTv.setTextColor(Theme.TEXT_SECONDARY);
+                detailTv.setTypeface(Theme.fontBody(ctx));
             }
             center.setOnClickListener(v -> {
                 if (listener != null) listener.onLogClick(item.id);
@@ -162,6 +183,7 @@ public final class ExerciseCardView extends LinearLayout {
             if (!item.session.isEmpty()) s += " • " + item.session;
             detailTv.setText(s);
             detailTv.setTextColor(Theme.TEXT_SECONDARY);
+            detailTv.setTypeface(Theme.fontBody(ctx));
         }
         center.addView(detailTv);
         addView(center);
@@ -216,8 +238,8 @@ public final class ExerciseCardView extends LinearLayout {
     private TextView makeSmallButton(Context ctx, String label, int color, android.graphics.drawable.Drawable bg) {
         TextView tv = new TextView(ctx);
         tv.setText(label);
-        tv.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f);
-        tv.setTypeface(Typeface.DEFAULT_BOLD);
+        tv.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12.5f);
+        tv.setTypeface(Theme.fontBodyBold(ctx));
         tv.setTextColor(color);
         tv.setGravity(Gravity.CENTER);
         tv.setMinHeight(Theme.dp(ctx, 44));

@@ -6,7 +6,6 @@ import android.graphics.LinearGradient;
 import android.graphics.Paint;
 import android.graphics.Path;
 import android.graphics.Shader;
-import android.graphics.Typeface;
 import android.view.View;
 import id.movin.app.util.WorkoutLogic;
 import java.util.ArrayList;
@@ -57,11 +56,11 @@ public final class WeeklyChartView extends View {
 
         countPaint.setColor(Theme.TEXT_PRIMARY);
         countPaint.setTextAlign(Paint.Align.CENTER);
-        countPaint.setTypeface(Typeface.DEFAULT_BOLD);
-        countPaint.setTextSize(Theme.dpf(ctx, 11.5f));
+        countPaint.setTypeface(Theme.fontStat(ctx));
+        countPaint.setTextSize(Theme.dpf(ctx, 13.5f));
 
         labelPaint.setTextAlign(Paint.Align.CENTER);
-        labelPaint.setTextSize(Theme.dpf(ctx, 12f));
+        labelPaint.setTextSize(Theme.dpf(ctx, 11.5f));
     }
 
     public void setStats(List<WorkoutLogic.DayStat> newStats) {
@@ -154,7 +153,7 @@ public final class WeeklyChartView extends View {
             }
 
             labelPaint.setColor(s.isToday ? Theme.ACCENT_BRIGHT : Theme.TEXT_SECONDARY);
-            labelPaint.setTypeface(s.isToday ? Typeface.DEFAULT_BOLD : Typeface.DEFAULT);
+            labelPaint.setTypeface(s.isToday ? Theme.fontBodyBold(ctx) : Theme.fontBody(ctx));
             c.drawText(s.shortDayLabel, cx, h - Theme.dpf(ctx, 6f), labelPaint);
         }
     }

@@ -25,6 +25,7 @@ import java.util.Iterator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Random;
 import java.util.Set;
 
 /**
@@ -77,6 +78,7 @@ public final class WorkoutRepository {
     private final Context appContext;
     private final SharedPreferences prefs;
     private final File avatarFile;
+    private final Random greetingRandom = new Random();
     private Bitmap avatarBitmap = null;
     private String username = DEFAULT_USERNAME;
     private int weeklyGoal = WorkoutLogic.DEFAULT_WEEKLY_GOAL;
@@ -145,7 +147,7 @@ public final class WorkoutRepository {
                     seenIds.add(uniqueId);
                     nextEx.add(new ExerciseItem(uniqueId, item.name, item.category, item.type,
                             item.targetSets, item.targetReps, item.targetWeightKg,
-                            item.targetDurationMin, item.targetDistanceKm, item.session));
+                            item.targetDurationMin, item.targetDistanceKm, item.session, item.day));
                 }
             }
         }
@@ -376,17 +378,58 @@ public final class WorkoutRepository {
         return count;
     }
 
+    public List<ExerciseItem> getTodayScheduledExercises() {
+        String todayDay = WorkoutLogic.getIndonesianDayName(LocalDate.now());
+        List<ExerciseItem> list = new ArrayList<>();
+        for (ExerciseItem e : exercises) {
+            if (e.isScheduledForDay(todayDay)) {
+                list.add(e);
+            }
+        }
+        return list;
+    }
+
+    public int getTodayScheduledCount() {
+        return getTodayScheduledExercises().size();
+    }
+
+    public int getDoneTodayScheduledCount() {
+        String today = today();
+        int count = 0;
+        for (ExerciseItem e : getTodayScheduledExercises()) {
+            if (isExerciseDoneOn(e.id, today)) count++;
+        }
+        return count;
+    }
+
+    /**
+     * Picks a fresh random greeting for the given hour's time period, guaranteed not to repeat
+     * the immediately preceding greeting shown in that same period.
+     */
+    public String rollNextGreeting(int hour) {
+        int period = WorkoutLogic.getGreetingPeriod(hour);
+        String key = "last_greeting_idx_" + period;
+        int prev = prefs.getInt(key, -1);
+        int next = WorkoutLogic.pickRandomGreetingIndex(period, prev, greetingRandom);
+        prefs.edit().putInt(key, next).apply();
+        return WorkoutLogic.getGreetingAt(period, next);
+    }
+
     /* ---------------- Exercise CRUD ---------------- */
 
     private String validateSpec(String excludeId, String rawName, String type, int sets, int reps,
-                                int durationMin) {
+                                int durationMin, String day) {
         String name = WorkoutLogic.cleanText(rawName, WorkoutLogic.MAX_NAME_LEN);
         if (name.isEmpty()) {
             throw new IllegalArgumentException("Nama latihan tidak boleh kosong.");
         }
+        String normDay = WorkoutLogic.normalizeScheduleDay(day);
         for (ExerciseItem e : exercises) {
-            if (!e.id.equals(excludeId) && e.name.equalsIgnoreCase(name)) {
-                throw new IllegalArgumentException("Latihan ini sudah ada di daftar.");
+            if (!e.id.equals(excludeId)
+                    && e.day.equalsIgnoreCase(normDay)
+                    && e.name.equalsIgnoreCase(name)) {
+                throw new IllegalArgumentException(
+                        "Latihan ini sudah ada pada jadwal " + WorkoutLogic.getDayContainerTitle(normDay) + ".");
             }
         }
         if (ExerciseItem.TYPE_DURATION.equals(type)) {
@@ -400,13 +443,14 @@ public final class WorkoutRepository {
 
     public ExerciseItem addExercise(String rawName, String category, String type, int sets, int reps,
                                     double weightKg, int durationMin, double distanceKm,
-                                    String session, boolean placeAtTop) {
+                                    String session, String day, boolean placeAtTop) {
         if (exercises.size() >= WorkoutLogic.MAX_EXERCISES) {
             throw new IllegalArgumentException("Batas maksimum latihan tercapai.");
         }
-        String name = validateSpec(null, rawName, type, sets, reps, durationMin);
+        String normDay = WorkoutLogic.normalizeScheduleDay(day);
+        String name = validateSpec(null, rawName, type, sets, reps, durationMin, normDay);
         ExerciseItem created = new ExerciseItem(null, name, category, type, sets, reps, weightKg,
-                durationMin, distanceKm, session);
+                durationMin, distanceKm, session, normDay);
         if (placeAtTop) {
             exercises.add(0, created);
         } else {
@@ -418,13 +462,14 @@ public final class WorkoutRepository {
 
     public ExerciseItem updateExercise(String id, String rawName, String category, String type, int sets,
                                        int reps, double weightKg, int durationMin, double distanceKm,
-                                       String session) {
+                                       String session, String day) {
+        String normDay = WorkoutLogic.normalizeScheduleDay(day);
         for (int i = 0; i < exercises.size(); i++) {
             ExerciseItem cur = exercises.get(i);
             if (cur.id.equals(id)) {
-                String name = validateSpec(id, rawName, type, sets, reps, durationMin);
+                String name = validateSpec(id, rawName, type, sets, reps, durationMin, normDay);
                 ExerciseItem updated = cur.withSpec(name, category, type, sets, reps, weightKg,
-                        durationMin, distanceKm, session);
+                        durationMin, distanceKm, session, normDay);
                 exercises.set(i, updated);
                 persist();
                 return updated;

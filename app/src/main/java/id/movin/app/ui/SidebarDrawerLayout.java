@@ -3,7 +3,6 @@ package id.movin.app.ui;
 import android.animation.ObjectAnimator;
 import android.content.Context;
 import android.graphics.Bitmap;
-import android.graphics.Typeface;
 import android.text.TextUtils;
 import android.util.TypedValue;
 import android.view.Gravity;
@@ -28,6 +27,7 @@ public final class SidebarDrawerLayout extends FrameLayout {
     public static final int NAV_PRIORITY = 3;
     public static final int NAV_PROFILE = 4;
     public static final int NAV_BACKUP = 5;
+    public static final int NAV_HISTORY = 6;
 
     public interface NavListener {
         void onNavigate(int navTarget);
@@ -49,6 +49,8 @@ public final class SidebarDrawerLayout extends FrameLayout {
 
     private final View scrimView;
     private final LinearLayout drawerPanel;
+    private final LinearLayout headerBox;
+    private final TextView footerText;
     private final AvatarView avatarView;
     private final TextView usernameText;
     private final Map<Integer, NavRow> navRows = new LinkedHashMap<>();
@@ -80,25 +82,25 @@ public final class SidebarDrawerLayout extends FrameLayout {
 
         drawerPanel = new LinearLayout(ctx);
         drawerPanel.setOrientation(LinearLayout.VERTICAL);
-        drawerPanel.setBackgroundColor(Theme.BG_SURFACE);
+        drawerPanel.setBackgroundColor(0xEE15171D);
         drawerPanel.setElevation(Theme.dpf(ctx, 20));
         drawerPanel.setClickable(true);
         drawerPanel.setTranslationX(-drawerWidthPx);
 
-        // Right teal accent divider along drawer edge
+        // Right green accent divider along drawer edge
         FrameLayout drawerWrapper = new FrameLayout(ctx);
         drawerWrapper.addView(drawerPanel, new LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT));
         View rightBorder = new View(ctx);
-        rightBorder.setBackgroundColor(Theme.BORDER_ACCENT);
+        rightBorder.setBackgroundColor(Theme.BORDER_DARK_GREEN);
         drawerWrapper.addView(rightBorder, new LayoutParams(
-                Math.max(1, Theme.dp(ctx, 1)), LayoutParams.MATCH_PARENT, Gravity.END));
+                Math.max(1, Theme.dp(ctx, 1.2f)), LayoutParams.MATCH_PARENT, Gravity.END));
 
         // 1. Profile Header
-        LinearLayout header = new LinearLayout(ctx);
-        header.setOrientation(LinearLayout.HORIZONTAL);
-        header.setGravity(Gravity.CENTER_VERTICAL);
-        header.setBackground(Theme.sidebarHeaderBackground());
-        header.setPadding(Theme.dp(ctx, 16), Theme.dp(ctx, 20), Theme.dp(ctx, 8), Theme.dp(ctx, 20));
+        headerBox = new LinearLayout(ctx);
+        headerBox.setOrientation(LinearLayout.HORIZONTAL);
+        headerBox.setGravity(Gravity.CENTER_VERTICAL);
+        headerBox.setBackground(Theme.sidebarHeaderBackground());
+        headerBox.setPadding(Theme.dp(ctx, 16), Theme.dp(ctx, 20), Theme.dp(ctx, 8), Theme.dp(ctx, 20));
 
         LinearLayout profileTapZone = new LinearLayout(ctx);
         profileTapZone.setOrientation(LinearLayout.HORIZONTAL);
@@ -121,8 +123,8 @@ public final class SidebarDrawerLayout extends FrameLayout {
 
         usernameText = new TextView(ctx);
         usernameText.setTextColor(Theme.TEXT_PRIMARY);
-        usernameText.setTextSize(TypedValue.COMPLEX_UNIT_SP, 17);
-        usernameText.setTypeface(Typeface.DEFAULT_BOLD);
+        usernameText.setTextSize(TypedValue.COMPLEX_UNIT_SP, 20f);
+        usernameText.setTypeface(Theme.fontHeadingItalic(ctx));
         usernameText.setSingleLine(true);
         usernameText.setEllipsize(TextUtils.TruncateAt.END);
         userCol.addView(usernameText);
@@ -138,12 +140,13 @@ public final class SidebarDrawerLayout extends FrameLayout {
         TextView champTv = new TextView(ctx);
         champTv.setText("  The Champ!");
         champTv.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11.5f);
+        champTv.setTypeface(Theme.fontBodySemi(ctx));
         champTv.setTextColor(Theme.TEXT_SECONDARY);
         badgeRow.addView(champTv);
         userCol.addView(badgeRow);
 
         profileTapZone.addView(userCol);
-        header.addView(profileTapZone, new LinearLayout.LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f));
+        headerBox.addView(profileTapZone, new LinearLayout.LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f));
 
         FrameLayout closeBtn = new FrameLayout(ctx);
         int cSz = Theme.dp(ctx, 48);
@@ -154,9 +157,9 @@ public final class SidebarDrawerLayout extends FrameLayout {
         int icSz = Theme.dp(ctx, 22);
         closeBtn.addView(closeIcon, new FrameLayout.LayoutParams(icSz, icSz, Gravity.CENTER));
         closeBtn.setOnClickListener(v -> closeDrawer());
-        header.addView(closeBtn);
+        headerBox.addView(closeBtn);
 
-        drawerPanel.addView(header, new LinearLayout.LayoutParams(
+        drawerPanel.addView(headerBox, new LinearLayout.LayoutParams(
                 LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT));
 
         View dividerTop = new View(ctx);
@@ -176,7 +179,9 @@ public final class SidebarDrawerLayout extends FrameLayout {
         addNavItem(ctx, navList, NAV_DASHBOARD, IconView.ICON_HOME,
                 "Dashboard", "Target & ceklis latihan hari ini", true);
         addNavItem(ctx, navList, NAV_PROGRESS, IconView.ICON_CHART,
-                "Progres & Riwayat", "Grafik garis, streak & rekor", true);
+                "Progres Latihan", "Grafik garis, streak & rekor", true);
+        addNavItem(ctx, navList, NAV_HISTORY, IconView.ICON_CLOCK,
+                "Riwayat Latihan", "Daftar harian dilakukan & terlewat", true);
 
         addGroupLabel(ctx, navList, "PROGRAM OLAHRAGA");
         addNavItem(ctx, navList, NAV_MANAGE, IconView.ICON_DUMBBELL,
@@ -201,12 +206,13 @@ public final class SidebarDrawerLayout extends FrameLayout {
         drawerPanel.addView(dividerBot, new LinearLayout.LayoutParams(
                 LayoutParams.MATCH_PARENT, Math.max(1, Theme.dp(ctx, 1))));
 
-        TextView foot = new TextView(ctx);
-        foot.setText("Movin' v1.1");
-        foot.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11.5f);
-        foot.setTextColor(Theme.TEXT_MUTED);
-        foot.setPadding(Theme.dp(ctx, 16), Theme.dp(ctx, 14), Theme.dp(ctx, 16), Theme.dp(ctx, 16));
-        drawerPanel.addView(foot);
+        footerText = new TextView(ctx);
+        footerText.setText("Movin' v1.1");
+        footerText.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f);
+        footerText.setTypeface(Theme.fontBodySemi(ctx));
+        footerText.setTextColor(Theme.TEXT_MUTED);
+        footerText.setPadding(Theme.dp(ctx, 16), Theme.dp(ctx, 14), Theme.dp(ctx, 16), Theme.dp(ctx, 16));
+        drawerPanel.addView(footerText);
 
         // Attach wrapper as sliding panel
         drawerPanel.setTranslationX(0f);
@@ -219,12 +225,26 @@ public final class SidebarDrawerLayout extends FrameLayout {
 
     private final View slidingView;
 
+    public void applySystemInsets(int topInset, int bottomInset) {
+        Context ctx = getContext();
+        headerBox.setPadding(
+                Theme.dp(ctx, 16),
+                Theme.dp(ctx, 18) + topInset,
+                Theme.dp(ctx, 8),
+                Theme.dp(ctx, 18));
+        footerText.setPadding(
+                Theme.dp(ctx, 16),
+                Theme.dp(ctx, 14),
+                Theme.dp(ctx, 16),
+                Theme.dp(ctx, 16) + bottomInset);
+    }
+
     private void addGroupLabel(Context ctx, LinearLayout parent, String title) {
         TextView tv = new TextView(ctx);
         tv.setText(title);
-        tv.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11f);
-        tv.setTypeface(Typeface.DEFAULT_BOLD);
-        tv.setLetterSpacing(0.12f);
+        tv.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12.5f);
+        tv.setTypeface(Theme.fontHeading(ctx));
+        tv.setLetterSpacing(0.11f);
         tv.setTextColor(Theme.ACCENT_BRIGHT);
         tv.setPadding(Theme.dp(ctx, 10), Theme.dp(ctx, 16), Theme.dp(ctx, 10), Theme.dp(ctx, 6));
         parent.addView(tv);
@@ -259,14 +279,15 @@ public final class SidebarDrawerLayout extends FrameLayout {
 
         TextView titleTv = new TextView(ctx);
         titleTv.setText(title);
-        titleTv.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15f);
-        titleTv.setTypeface(Typeface.DEFAULT_BOLD);
+        titleTv.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14.5f);
+        titleTv.setTypeface(Theme.fontBodyBold(ctx));
         titleTv.setTextColor(Theme.TEXT_PRIMARY);
         textCol.addView(titleTv);
 
         TextView subTv = new TextView(ctx);
         subTv.setText(subtitle);
-        subTv.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f);
+        subTv.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11.5f);
+        subTv.setTypeface(Theme.fontBody(ctx));
         subTv.setTextColor(Theme.TEXT_MUTED);
         textCol.addView(subTv);
         row.addView(textCol);
@@ -274,10 +295,10 @@ public final class SidebarDrawerLayout extends FrameLayout {
         TextView pill = null;
         if (hasPill) {
             pill = new TextView(ctx);
-            pill.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11.5f);
-            pill.setTypeface(Typeface.DEFAULT_BOLD);
+            pill.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12.5f);
+            pill.setTypeface(Theme.fontStat(ctx));
             pill.setGravity(Gravity.CENTER);
-            pill.setPadding(Theme.dp(ctx, 9), Theme.dp(ctx, 3), Theme.dp(ctx, 9), Theme.dp(ctx, 3));
+            pill.setPadding(Theme.dp(ctx, 9), Theme.dp(ctx, 2), Theme.dp(ctx, 9), Theme.dp(ctx, 2));
             row.addView(pill, new LinearLayout.LayoutParams(
                     LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT));
         }
@@ -314,7 +335,9 @@ public final class SidebarDrawerLayout extends FrameLayout {
                 if (entry.getKey() == NAV_DASHBOARD) {
                     nr.pill.setText(doneCount + "/" + totalCount);
                 } else if (entry.getKey() == NAV_PROGRESS) {
-                    nr.pill.setText(streakDays > 0 ? streakDays + "h" : String.valueOf(totalLogs));
+                    nr.pill.setText(streakDays + "h");
+                } else if (entry.getKey() == NAV_HISTORY) {
+                    nr.pill.setText(String.valueOf(totalLogs));
                 } else if (entry.getKey() == NAV_MANAGE) {
                     nr.pill.setText(String.valueOf(totalExercises));
                 }

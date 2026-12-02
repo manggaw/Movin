@@ -6,11 +6,13 @@ import java.util.Map;
 import java.util.UUID;
 
 /**
- * A single exercise in the user's workout program, in priority order.
+ * A single exercise in the user's workout program, scheduled on a specific day of the week
+ * (or every day) and ordered by priority.
  */
 public final class ExerciseItem {
     public static final String TYPE_SETS_REPS = "sets_reps";
     public static final String TYPE_DURATION = "duration";
+    public static final String DAY_EVERYDAY = "Setiap Hari";
 
     public final String id;
     public final String name;
@@ -22,10 +24,18 @@ public final class ExerciseItem {
     public final int targetDurationMin;
     public final double targetDistanceKm;
     public final String session;
+    public final String day;
 
     public ExerciseItem(String id, String name, String category, String type,
                         int targetSets, int targetReps, double targetWeightKg,
                         int targetDurationMin, double targetDistanceKm, String session) {
+        this(id, name, category, type, targetSets, targetReps, targetWeightKg,
+                targetDurationMin, targetDistanceKm, session, DAY_EVERYDAY);
+    }
+
+    public ExerciseItem(String id, String name, String category, String type,
+                        int targetSets, int targetReps, double targetWeightKg,
+                        int targetDurationMin, double targetDistanceKm, String session, String day) {
         this.id = (id == null || id.trim().isEmpty()) ? newId() : id.trim();
         this.name = name == null ? "" : name;
         this.category = WorkoutLogic.CATEGORIES.contains(category) ? category : WorkoutLogic.CATEGORIES.get(0);
@@ -36,6 +46,7 @@ public final class ExerciseItem {
         this.targetDurationMin = Math.max(0, targetDurationMin);
         this.targetDistanceKm = Math.max(0.0, targetDistanceKm);
         this.session = (session != null && WorkoutLogic.SESSIONS.contains(session)) ? session : "";
+        this.day = WorkoutLogic.normalizeScheduleDay(day);
     }
 
     public static String newId() {
@@ -50,6 +61,11 @@ public final class ExerciseItem {
         return TYPE_DURATION.equals(type);
     }
 
+    public boolean isScheduledForDay(String indonesianDayName) {
+        if (DAY_EVERYDAY.equals(day) || day.isEmpty()) return true;
+        return indonesianDayName != null && day.equalsIgnoreCase(indonesianDayName.trim());
+    }
+
     public String getTargetSummary() {
         if (isSetsReps()) {
             String s = targetSets + " set × " + targetReps + " rep";
@@ -62,7 +78,7 @@ public final class ExerciseItem {
     }
 
     public String getMetaLabel() {
-        String s = category + " • " + getTargetSummary();
+        String s = day + " • " + category + " • " + getTargetSummary();
         if (!session.isEmpty()) s += " • " + session;
         return s;
     }
@@ -70,8 +86,15 @@ public final class ExerciseItem {
     public ExerciseItem withSpec(String newName, String newCategory, String newType,
                                  int sets, int reps, double weightKg,
                                  int durationMin, double distanceKm, String newSession) {
+        return withSpec(newName, newCategory, newType, sets, reps, weightKg,
+                durationMin, distanceKm, newSession, this.day);
+    }
+
+    public ExerciseItem withSpec(String newName, String newCategory, String newType,
+                                 int sets, int reps, double weightKg,
+                                 int durationMin, double distanceKm, String newSession, String newDay) {
         return new ExerciseItem(id, newName, newCategory, newType, sets, reps, weightKg,
-                durationMin, distanceKm, newSession);
+                durationMin, distanceKm, newSession, newDay);
     }
 
     public Map<String, Object> toMap() {
@@ -86,6 +109,7 @@ public final class ExerciseItem {
         m.put("targetDurationMin", targetDurationMin);
         m.put("targetDistanceKm", targetDistanceKm);
         m.put("session", session);
+        m.put("day", day);
         return m;
     }
 
@@ -103,7 +127,8 @@ public final class ExerciseItem {
                 asNumber(map.get("targetWeightKg")),
                 (int) Math.round(asNumber(map.get("targetDurationMin"))),
                 asNumber(map.get("targetDistanceKm")),
-                asString(map.get("session")));
+                asString(map.get("session")),
+                asString(map.get("day")));
     }
 
     static String asString(Object o) {

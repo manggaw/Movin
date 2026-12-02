@@ -30,20 +30,36 @@ public final class TestSuite {
         check(Math.abs(WorkoutLogic.parsePositiveDouble("22,5", 999) - 22.5) < 1e-6, "comma decimal parse");
         check(Double.isNaN(WorkoutLogic.parsePositiveDouble("abc", 999)), "invalid decimal");
 
-        // 2. Greeting & motivation
+        // 2. Greeting pools (120 custom greetings) & motivation
         check("Selamat Pagi".equals(WorkoutLogic.getGreetingByHour(6)), "morning");
         check("Selamat Siang".equals(WorkoutLogic.getGreetingByHour(12)), "noon");
         check("Selamat Sore".equals(WorkoutLogic.getGreetingByHour(16)), "afternoon");
         check("Selamat Malam".equals(WorkoutLogic.getGreetingByHour(21)), "night");
+        check(WorkoutLogic.GREETINGS_MORNING.size() == 30, "30 morning greetings");
+        check(WorkoutLogic.GREETINGS_NOON.size() == 30, "30 noon greetings");
+        check(WorkoutLogic.GREETINGS_AFTERNOON.size() == 30, "30 afternoon greetings");
+        check(WorkoutLogic.GREETINGS_NIGHT.size() == 30, "30 night greetings");
+        java.util.Random rng = new java.util.Random(42L);
+        int prevIdx = 5;
+        for (int k = 0; k < 50; k++) {
+            int nextIdx = WorkoutLogic.pickRandomGreetingIndex(WorkoutLogic.PERIOD_MORNING, prevIdx, rng);
+            check(nextIdx >= 0 && nextIdx < 30 && nextIdx != prevIdx, "non-repeating random greeting");
+            prevIdx = nextIdx;
+        }
         check(WorkoutLogic.getMotivation(5, 5, 3).contains("The Champ!"), "all done motivation");
 
-        // 3. ExerciseItem summaries
+        // 3. ExerciseItem summaries & weekly day schedule
         ExerciseItem pushUp = new ExerciseItem("ex1", "Push-Up", "Kekuatan",
-                ExerciseItem.TYPE_SETS_REPS, 3, 15, 0, 0, 0, "Pagi");
+                ExerciseItem.TYPE_SETS_REPS, 3, 15, 0, 0, 0, "Pagi", "Senin");
         ExerciseItem bench = new ExerciseItem("ex2", "Bench Press", "Kekuatan",
-                ExerciseItem.TYPE_SETS_REPS, 4, 10, 42.5, 0, 0, "");
+                ExerciseItem.TYPE_SETS_REPS, 4, 10, 42.5, 0, 0, "", "Kamis");
         ExerciseItem run = new ExerciseItem("ex3", "Lari", "Kardio",
-                ExerciseItem.TYPE_DURATION, 0, 0, 0, 25, 4.5, "Sore");
+                ExerciseItem.TYPE_DURATION, 0, 0, 0, 25, 4.5, "Sore", ExerciseItem.DAY_EVERYDAY);
+        check("Senin".equals(pushUp.day) && pushUp.isScheduledForDay("Senin") && !pushUp.isScheduledForDay("Selasa"),
+                "Monday schedule");
+        check(run.isScheduledForDay("Senin") && run.isScheduledForDay("Minggu"), "everyday schedule");
+        check("Hari Senin".equals(WorkoutLogic.getDayContainerTitle("Senin")), "container title Senin");
+        check("Setiap Hari".equals(WorkoutLogic.getDayContainerTitle(ExerciseItem.DAY_EVERYDAY)), "container title everyday");
         check("3 set × 15 rep".equals(pushUp.getTargetSummary()), "bodyweight summary");
         check("4 set × 10 rep • 42.5 kg".equals(bench.getTargetSummary()), "weighted summary");
         check("25 mnt • 4.5 km".equals(run.getTargetSummary()), "cardio summary");
@@ -101,10 +117,31 @@ public final class TestSuite {
         check("Angga \"The Champ\" \\ Test".equals(parsed.get("username")), "username roundtrip");
         List<Object> exList = (List<Object>) parsed.get("exercises");
         ExerciseItem restoredEx = ExerciseItem.fromMap((Map<String, Object>) exList.get(0));
-        check(restoredEx != null && Math.abs(restoredEx.targetWeightKg - 42.5) < 1e-6, "exercise roundtrip");
+        check(restoredEx != null && Math.abs(restoredEx.targetWeightKg - 42.5) < 1e-6
+                && "Kamis".equals(restoredEx.day), "exercise roundtrip with day");
         List<Object> logList = (List<Object>) parsed.get("logs");
         WorkoutLog restoredLog = WorkoutLog.fromMap((Map<String, Object>) logList.get(0));
         check(restoredLog != null && "30 mnt • 5.2 km".equals(restoredLog.getResultSummary()), "log roundtrip");
+
+        // 8. Daily grouped history summaries (performed + missed exercises per day)
+        List<WorkoutLogic.DayHistorySummary> hist = WorkoutLogic.buildDailyHistorySummaries(
+                Arrays.asList(pushUp, bench, run),
+                logsToday,
+                today,
+                "2026-11-26");
+        check(hist.size() >= 6, "includes Mon..Sat of current week");
+        WorkoutLogic.DayHistorySummary satSummary = hist.get(0);
+        check("2026-11-28".equals(satSummary.dateKey) && "Hari Sabtu".equals(satSummary.containerTitle),
+                "newest day first is Sabtu");
+        check(satSummary.doneLogs.size() == 1 && satSummary.missedExercises.isEmpty(),
+                "Sabtu has Lari done and 0 missed");
+        WorkoutLogic.DayHistorySummary thuSummary = null;
+        for (WorkoutLogic.DayHistorySummary dhs : hist) {
+            if ("2026-11-26".equals(dhs.dateKey)) thuSummary = dhs;
+        }
+        check(thuSummary != null && "Hari Kamis".equals(thuSummary.containerTitle), "Kamis exists");
+        check(thuSummary.doneLogs.size() == 1 && thuSummary.missedExercises.size() == 2,
+                "Kamis shows 1 done (Push-Up log) and 2 missed scheduled (Bench Press + Lari)");
 
         System.out.println("JAVA_UNIT_TESTS_PASSED");
     }
